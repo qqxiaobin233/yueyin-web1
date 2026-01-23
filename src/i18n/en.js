@@ -1,0 +1,706 @@
+export default {
+  common: {
+    confirm: 'OK',
+    cancel: 'Cancel'
+  },
+
+  userMenu: {
+    profile: 'Profile',
+    logout: 'Log out'
+  },
+
+  auth: {
+    brandTitle: 'Talking C',
+    login: {
+      title: 'Login',
+      subtitle: 'Log in to your account',
+      email: 'Email',
+      emailPlaceholder: 'Enter your email address',
+      password: 'Password',
+      passwordPlaceholder: 'Enter your password',
+      forgot: 'Forgot your password?',
+      reset: 'Send reset code',
+      submit: 'Login',
+      submitting: 'Logging in...',
+      noAccount: "Don't have an account?",
+      toRegister: 'Sign up →',
+      ok: 'Logged in',
+      fail: 'Login failed',
+      resetNotReady: 'This feature is not available yet'
+    },
+    register: {
+      title: "Let's create your account",
+      hasAccount: 'Already have an account?',
+      toLogin: 'Login →',
+      firstName: 'First name',
+      firstNamePlaceholder: 'Your first name',
+      lastName: 'Last name',
+      lastNamePlaceholder: 'Your last name',
+      email: 'Email',
+      emailPlaceholder: 'Enter your email address',
+      password: 'Password',
+      passwordPlaceholder: 'Create a password',
+      confirm: 'Confirm password',
+      confirmPlaceholder: 'Confirm password',
+      tipsTitle: 'Your password must include:',
+      tipsLen: '8 to 64 characters',
+      tipsRule: 'At least one letter and one number',
+      agree: 'By signing up, you agree to the Terms and Privacy Policy.',
+      submit: 'Continue',
+      submitting: 'Submitting...',
+      ok: 'Signed up',
+      fail: 'Sign up failed',
+      err: {
+        firstNameRequired: 'Please enter your first name',
+        lastNameRequired: 'Please enter your last name',
+        emailRequired: 'Please enter your email',
+        emailInvalid: 'Invalid email format',
+        passwordRequired: 'Please enter a password',
+        passwordLen: 'Password length must be 8-64 characters',
+        passwordRule: 'Password must include at least one letter and one number',
+        confirmRequired: 'Please confirm your password',
+        confirmMismatch: 'Passwords do not match',
+        agreeRequired: 'Please accept the Terms and Privacy Policy'
+      }
+    }
+  },
+  app: {
+    title: 'Cantonese Learning Platform',
+    brand: 'Talking C'
+  },
+  lang: {
+    zh: '中文',
+    en: 'English'
+  },
+  nav: {
+    home: 'Home',
+    regionExplore: 'Explore',
+    regionIntro: 'Overview',
+    regionNews: 'Travel Tips',
+    regionAttractions: 'Attractions',
+    chat: 'Chat',
+    pronunciation: 'Pronunciation',
+    cantoneseLearning: 'Learn',
+    profile: 'Profile'
+  },
+  vip: {
+    title: 'VIP',
+    subtitle: 'Unlock full AI travel itineraries for popular attractions with VIP.',
+    statusLabel: 'Status',
+    active: 'Active',
+    inactive: 'Inactive',
+    buyNow: 'Buy Now',
+    purchased: 'Active',
+    backToUnlock: 'Back',
+    clearVip: 'Clear VIP (Test)',
+    benefits: {
+      chatUnlimited: 'Unlimited Chat',
+      tests: 'Unlock all test banks',
+      report: 'Detailed learning reports',
+      noAds: 'Remove ads',
+      ip: 'Exclusive IP avatar',
+      guide: 'Exclusive guide support',
+      community: 'VIP community',
+      customTrip: 'Personalized itinerary plan'
+    }
+  },
+  profile: {
+    member: 'Membership',
+    expire: 'Expires',
+    renew: 'Renew',
+    open: 'Activate VIP',
+    points: 'Points',
+    studyDays: 'Study Days',
+    collections: 'Favorites',
+    vipPrivilegeTitle: 'VIP Benefits',
+    vipLimitedTime: 'Limited-time offer',
+    vipPrivilegeChatUnlimited: 'Unlimited chat (Non-VIP {n}/day)',
+    openNow: 'Activate now',
+    myOrders: 'My Orders',
+    allOrders: 'All Orders',
+    order: {
+      unpaid: 'To pay',
+      unshipped: 'To ship',
+      unreceived: 'To receive',
+      uncommented: 'To review',
+      refund: 'Returns'
+    },
+    quickEntry: 'Quick Entry',
+    learningReport: 'Learning Report',
+    vipExclusive: 'VIP Exclusive',
+    vipMenu: {
+      course: 'Exclusive courses',
+      community: 'VIP community',
+      tutor: 'VIP tutor',
+      events: 'VIP events'
+    },
+    more: 'More',
+    menu: {
+      messages: 'Notifications',
+      favorites: 'Favorites',
+      history: 'History',
+      mall: 'Store',
+      achievements: 'Achievements',
+      ranking: 'Ranking'
+    },
+    settings: {
+      account: 'Account',
+      address: 'Shipping address',
+      privacy: 'Privacy',
+      feedback: 'Feedback',
+      customerService: 'Customer service',
+      about: 'About'
+    },
+    ad: 'Ad',
+    msg: {
+      pageInProgress: 'Page is under development',
+      featureInProgress: 'Feature is under development'
+    },
+    avatarAlt: 'User avatar'
+  },
+  chat: {
+    title: 'Cantonese Assistant',
+    topicLabel: 'Topic:',
+    collapse: 'Collapse',
+    expand: 'Expand',
+    placeholder: "Type a message or '/' to select skills",
+    generating: 'Generating a reply...',
+    uploadFailed: 'Image upload failed',
+    noReply: 'No reply yet. Please try again later.',
+    sendFailed: 'Failed to send. Please retry.',
+    moreComing: 'More features coming soon',
+    onlyImages: 'Only image files are supported',
+    micDenied: 'Microphone is unavailable. Please check permissions.',
+    suggestions: {
+      guangzhou: ['① Any must-try Cantonese breakfast spots in Guangzhou?', '② Which old-town streets are worth visiting?', '③ Where can I experience Cantonese opera culture?', '④ What are iconic Lingnan architecture landmarks?'],
+      shenzhen: ['① What are Shenzhen local specialties?', '② Any highlights in the Qianhai area?', '③ Where to experience Hakka culture in Shenzhen?', '④ Any recommended seaside promenades?'],
+      zhuhai: ['① How to plan a walk along Lover\'s Road?', '② Any family-friendly places in Hengqin?', '③ Any recommended island trips (Wailingding / Dong\'ao)?', '④ Where to eat great seafood in Zhuhai?'],
+      foshan: ['① How to plan a trip to Foshan Ancestral Temple?', '② How to plan a Shunde food route?', '③ Where to try Wing Chun / martial arts experiences?', '④ Any representative Lingnan garden attractions?'],
+      huizhou: ['① A one-day route for Huizhou West Lake?', '② Xunliao Bay vs. Shuangyue Bay—how to choose?', '③ Where to experience Hakka culture?', '④ Any recommended night markets for food?'],
+      dongguan: ['① Any family-friendly parks in Dongguan?', '② Recommended cycling route around Songshan Lake?', '③ What are Dongguan\'s traditional foods?', '④ What are the highlights of Keyuan Garden?'],
+      zhongshan: ['① Tips for visiting Sun Yat-sen\'s hometown?', '② Any recommendations for Shiqi squab in Zhongshan?', '③ Any arcade streets worth visiting?', '④ Where to go for a weekend outing?'],
+      jiangmen: ['① How to plan a route for Kaiping Diaolou?', '② What\'s worth visiting in Chikan Ancient Town?', '③ Where to experience Jiangmen overseas-Chinese culture?', '④ What local snacks are must-try?'],
+      zhaoqing: ['① Recommended route for Seven Star Crags?', '② Hiking tips for Dinghu Mountain?', '③ Where to find authentic Zhaoqing zongzi?', '④ Is the Xijiang night cruise worth it?'],
+      hong_kong: ['① Any classic cha chaan teng recommendations?', '② Best spots to view Victoria Harbour at night?', '③ A route for Hong Kong street snacks?', '④ How to plan a one-day itinerary?'],
+      macau: ['① Where to buy the best egg tarts and souvenirs?', '② How to explore the Historic Centre?', '③ Any recommendations for pork chop buns and local food?', '④ Any ideas for family-friendly activities?']
+    }
+  },
+  translate: {
+    zhToYue: 'Mandarin → Cantonese',
+    yueToZh: 'Cantonese → Mandarin',
+    placeholder: 'Enter text to translate',
+    clear: 'Clear',
+    translate: 'Translate',
+    resultTitle: 'Result',
+    history: 'History',
+    emptyHistory: 'No history yet',
+    warnInput: 'Please enter text to translate',
+    warnUserId: 'User ID is not initialized',
+    translating: 'Translating...',
+    failed: 'Translation failed. Please try again later.',
+    savedFailed: 'Translated, but failed to save history.',
+    success: 'Translation succeeded',
+    failedRetry: 'Translation failed. Please retry.',
+    copySuccess: 'Copied',
+    copyFailed: 'Copy failed',
+    speaking: 'Speaking...',
+    noTts: 'Text-to-speech is not supported in this browser'
+  },
+  pron: {
+    title: 'Pronunciation Test',
+    start: 'Start Test',
+    startTest: 'Start',
+    currentLevel: 'Current Level',
+    bestScore: 'Best Score',
+    testCount: 'Attempts',
+    intro: {
+      frameworkTitle: 'Level-based Framework',
+      frameworkDesc: '4 levels for different abilities. Choose a level or take a placement test.',
+      designTitle: 'Professional Question Design',
+      designDesc: 'Listening, vocabulary, grammar, expression, and culture are evaluated.',
+      benchmarkTitle: 'Benchmark System',
+      benchmarkDesc: 'Results map clearly to level standards with guidance.'
+    },
+    history: {
+      title: 'Test Reports',
+      viewAll: 'View all',
+      scoreUnit: ' pts',
+      minutesUnit: ' min',
+      completed: 'Completed',
+      inProgress: 'In progress',
+      empty: 'No records',
+      emptyDesc: 'Start your first test now!'
+    },
+    dialog: {
+      chooseType: 'Please choose a test type',
+      startTitle: 'Start Pronunciation Test',
+      typePlaceholder: '1. Placement test (recommended)\n2. Level 1 - Beginner\n3. Level 2 - Intermediate\n4. Level 3 - Upper\n5. Level 4 - Expert',
+      chooseTypeByLevel: 'Choose test type for {level}',
+      testTypeTitle: 'Test Type',
+      testTypePlaceholder: '1. Full test (recommended)\n2. Listening\n3. Vocabulary\n4. Grammar\n5. Speaking\n6. Culture',
+      placementTitle: 'Placement Test',
+      placementDesc: 'The placement test includes typical questions across levels. About 10 minutes.'
+    },
+    testType: {
+      full: 'Full Test',
+      listening: 'Listening',
+      vocabulary: 'Vocabulary',
+      grammar: 'Grammar',
+      speaking: 'Speaking',
+      culture: 'Culture'
+    },
+    desc: {
+      full: 'You will take the full {level} test. Estimated {minutes} minutes.',
+      listening: 'Focus on listening comprehension with short dialogs and longer audio.',
+      vocabulary: 'Focus on vocabulary usage with fill-in and matching questions.',
+      grammar: 'Focus on grammar with error correction and transformations.',
+      speaking: 'Focus on speaking with prompts and situational dialogs.',
+      culture: 'Focus on Cantonese culture, including food and opera.'
+    }
+  },
+  news: {
+    title: 'Travel Tips',
+    subtitle: 'Curated routes, must-see attractions, and travel advice for you',
+    searchPlaceholder: 'Search news title or content...',
+    cityFilter: 'City:',
+    allCities: 'All cities',
+    keyword: 'Keyword:',
+    allKeywords: 'All',
+    keywordOptions: {
+      nature: 'Nature',
+      travel: 'Travel',
+      attraction: 'Attractions',
+      ecology: 'Ecology',
+      park: 'Parks'
+    },
+    loading: 'Loading...',
+    refresh: 'Refresh',
+    loadingNews: 'Loading news...',
+    empty: 'No news available',
+    retry: 'Reload',
+    prev: 'Previous',
+    next: 'Next',
+    page: 'Page {current} / {total}'
+  },
+  newsDetail: {
+    title: 'Travel Guide Details',
+    defaultAuthor: 'Editor',
+    like: 'Like',
+    liked: 'Liked',
+    collect: 'Save',
+    collected: 'Saved',
+    share: 'Share',
+    viewOriginal: 'View original',
+    loading: 'Loading...',
+    copied: 'Link copied to clipboard',
+    copyFailedManual: 'Copy failed. Please copy manually.',
+    time: {
+      justNow: 'Just now',
+      minutesAgo: '{m} min ago',
+      hoursAgo: '{h} hr ago',
+      daysAgo: '{d} days ago'
+    },
+    number: {
+      tenThousand: '×10k'
+    }
+  },
+  attractions: {
+    title: 'Attractions',
+    subtitle: 'Greater Bay Area · Personalized trip planning',
+    backHome: 'Back to Home',
+    customizeTrip: 'Customize Trip',
+    cityLabel: 'City',
+    citySelectAria: 'Select city',
+    cityTip: 'Select a city to view scenery and plan your trip',
+    cityDescFallback: 'Explore the city and customize your travel route.',
+    cityDesc: {
+      jiangmen: 'Hometown of diaolou and islands for slow travel.',
+      foshan: 'Lingnan kung fu and a city of great food.',
+      zhaoqing: 'A scenic city with rivers, mountains, and Seven Star Crags.',
+      guangzhou: 'A historic trading hub with vibrant local life.',
+      shenzhen: 'A tech city with coastal energy.',
+      zhongshan: 'Birthplace of Sun Yat-sen with a relaxed pace.',
+      dongguan: 'Trendy city where industry meets culture and travel.',
+      huizhou: 'Mountains and sea with hot spring getaways.',
+      zhuhai: 'A seaside garden city with romantic walks.',
+      hong_kong: 'A skyline city with diverse culture.',
+      macau: 'Historic districts and Portuguese flavors.'
+    },
+    citySceneryAlt: '{city} scenery',
+    nearbyRecommend: 'Recommended near {city}',
+    scoreTitle: '{score} pts',
+    priceLabel: 'Price',
+    priceUnit: '/order',
+    maxPeopleLabel: 'Max',
+    peopleUnit: 'people',
+    book: 'Book',
+
+    guideService: {
+      title1: '{city} Classic 1-day city tour',
+      title2: '{city} Food crawl + landmark check-in',
+      title3: '{city} Culture & history deep dive',
+      title4: '{city} Easy half-day family trip'
+    },
+
+    vip: {
+      month: '/ 1 month',
+      quarter: '/ 3 months',
+      year: '/ 12 months',
+      discount87: '13% off',
+      discount71: '29% off',
+      recommend: 'Recommended',
+      origin45: 'Original ¥45',
+      origin180: 'Original ¥180',
+      unlock: 'Unlock with VIP'
+    },
+
+    planTitle: '{city} · Itinerary Plans',
+    planSubtitle: '{count} plan(s) generated based on your preferences',
+    backEdit: 'Edit',
+    generatingTitle: 'Generating your personalized itinerary',
+    generatingSub: 'Please wait while we match routes to your preferences…',
+    generated: 'Generated',
+    planCardTitle: 'Plan {index}',
+    kv: {
+      start: 'Start',
+      end: 'End',
+      transport: 'Transport',
+      meals: 'Meals'
+    },
+    mealsIncluded: 'Included',
+    mealsNotIncluded: 'Not included',
+    sub: {
+      spots: 'Spots / Stay time',
+      restaurants: 'Restaurants',
+      highlights: 'Highlights',
+      notes: 'Notes'
+    },
+    spot: {
+      ticket: 'Ticket',
+      reservation: 'Reservation'
+    },
+    need: 'Required',
+    noNeed: 'Not required',
+    meal: {
+      main: 'Main',
+      light: 'Light'
+    },
+
+    customPlanTitle: '{city} · Customize Trip',
+    customPlanSubtitle: 'Answer a few questions and we will generate 2-3 itinerary plans for you.',
+    stepTitle: 'Question {step} / {total}',
+    stepSub: 'Complete the form and click Next to continue',
+    back: 'Back',
+    next: 'Next',
+    generating: 'Generating...',
+    generate: 'Generate',
+    yes: 'Yes',
+    no: 'No',
+    selectedInterests: 'Selected',
+
+    step1: {
+      title: 'Travel dates',
+      startDate: 'Start date',
+      endDate: 'End date',
+      unknownDate: "I don't know the exact dates",
+      month: 'Month',
+      monthAria: 'Select month',
+      monthOption: 'Month {m}',
+      days: 'Days',
+      backToDate: 'Back to exact dates'
+    },
+    step2: {
+      title: 'Travel type',
+      withKids: 'Traveling with kids?',
+      withPets: 'Traveling with pets?'
+    },
+    travelTypes: {
+      solo: 'Solo',
+      partner: 'Couple',
+      friends: 'Friends',
+      family: 'Family'
+    },
+    step3: {
+      title: 'What are you interested in?',
+      desc: 'Select all that apply.',
+      other: '+ Other'
+    },
+    interestTags: {
+      spots: 'Attractions',
+      food: 'Food',
+      teahouse: 'Tea house',
+      heritage: 'Heritage sites',
+      museum: 'Museums',
+      culture: 'Culture',
+      tech: 'Tech',
+      drama: 'Theatre',
+      nature: 'Nature',
+      shopping: 'Shopping',
+      folk: 'Folk customs'
+    },
+    step4: {
+      title: 'Preferences',
+      climate: 'Climate',
+      food: 'Food',
+      scenery: 'Scenery',
+      activity: 'Activity',
+      env: 'Environment'
+    },
+    climate: {
+      warm_humid: 'Warm & humid',
+      cool_dry: 'Cool & dry',
+      four_seasons: 'Four seasons',
+      no_preference: 'No preference'
+    },
+    food: {
+      chinese: 'Chinese',
+      western: 'Western',
+      no_preference: 'No preference'
+    },
+    scenery: {
+      lake: 'Lakes',
+      mountain: 'Mountains',
+      both: 'Both'
+    },
+    activity: {
+      exciting: 'Exciting',
+      relaxing: 'Relaxing',
+      no_preference: 'No preference'
+    },
+    env: {
+      quiet: 'Quiet',
+      lively: 'Lively',
+      moderate: 'Moderate'
+    },
+
+    customTag: {
+      title: 'Custom interest tag',
+      placeholder: 'e.g. Photography, Night view, Kids playground',
+      add: 'Add'
+    },
+    otherRecommend: 'Other recommendations',
+    placeholder: {
+      title: 'Guide service not found',
+      text: 'Please go back to home and select again.'
+    },
+    guide: {
+      mainAlt: '{city} guide main image',
+      subAlt: '{city} guide image {index}',
+      anchor: {
+        overview: 'Overview',
+        detail: 'Details',
+        comments: 'Reviews'
+      },
+      k: {
+        route: 'Route',
+        service: 'Service',
+        notice: 'Notice',
+        refund: 'Refund',
+        people: 'People',
+        maxPeople: 'Max people',
+        duration: 'Duration',
+        addon: 'Add-ons'
+      },
+      avg: 'Average rating',
+      dist: {
+        good: 'Positive (≥4 stars)',
+        mid: 'Neutral (2-3 stars)',
+        bad: 'Negative (≤1 star)'
+      }
+    },
+    guideText: {
+      food: '{city} offers vibrant street life and a diverse food culture.',
+      culture: '{city} blends historic heritage with modern urban life.',
+      family: '{city} is great for families with a relaxed pace and educational options.',
+      default: '{city} combines rich culture with lively city vibes.'
+    },
+    guideInfo: {
+      route: '{city} landmarks → featured streets → signature attractions',
+      service: 'Guided explanations, route planning, photo spot suggestions, and transit assistance',
+      notice: 'Wear comfortable shoes; use sunscreen in summer; book popular attractions in advance',
+      refund: 'Free refund 7+ days before; 30% fee for 3-7 days; 50% fee within 3 days',
+      people: 'Suitable for solo / couples / friends / families',
+      duration: '3-6 hours (half-day / full-day)',
+      addon: 'Optional enhanced narration, pickup/drop-off, dedicated photography'
+    },
+    guideComments: {
+      sampleUser: 'Xiaoyu',
+      sampleTime: 'Sep 2025 · Friends',
+      sampleText: 'Great trip experience in {city}!',
+      user2: 'A-Lin',
+      time2: 'Oct 2025 · Family',
+      text2: 'The guide explained everything clearly. The route was well planned and the photo spots were great!',
+      user3: 'Xiaoze',
+      time3: 'Nov 2025 · Couple',
+      text3: 'A relaxing trip with friendly service. Overall a very good experience—recommended.'
+    },
+    mockPlans: {
+      transport: {
+        metroWalk: 'Metro + walking',
+        taxiWalk: 'Taxi/Ride-hailing + walking'
+      },
+      restaurant: {
+        localMain: 'Local classic restaurant (sample)',
+        popularLight: 'Popular dim sum/light meal (sample)',
+        signatureMain: 'Signature dishes restaurant (sample)',
+        trendingLight: 'Trending snacks collection (sample)'
+      },
+      stay: {
+        h1_5: '1.5 hr',
+        h2: '2 hr',
+        h2_3: '2-3 hr'
+      },
+      spot: {
+        a: 'City landmark A',
+        b: 'Cultural street B',
+        c: 'Museum/Exhibition C',
+        d: 'Food street D',
+        e: 'Shopping mall E'
+      },
+      p1: {
+        title: '{city} City highlights · 1 day',
+        start: '{city} Downtown',
+        end: '{city} Night-view landmark',
+        highlights: 'Comfortable pace with a smooth route, blending culture and food.',
+        notes: 'Check opening hours in advance; travel off-peak on holidays.'
+      },
+      p2: {
+        title: '{city} Food + shopping · half day',
+        start: '{city} Food street',
+        end: '{city} Business district',
+        highlights: 'Great for friends/couples—eat and shop with a relaxed pace.',
+        notes: 'Popular stores may have queues; keep your belongings safe.'
+      }
+    },
+    gallery: {
+      title: 'Gallery',
+      close: 'Close',
+      loading: 'Loading...',
+      empty: 'No images',
+      prev: 'Prev',
+      next: 'Next'
+    },
+    validation: {
+      fillDateOrMonth: 'Please fill in start & end dates, or choose “I don\'t know the exact dates”.',
+      startNotBeforeToday: 'Start date cannot be earlier than today.',
+      endNotBeforeStart: 'End date cannot be earlier than start date.',
+      endNotBeyond7: 'End date cannot be more than 7 days after the start date.',
+      monthRange: 'Please select a month between 1 and 12.',
+      daysPositive: 'Please enter travel days (must be > 0).',
+      chooseTravelType: 'Please choose a travel type.',
+      chooseAtLeastOneTag: 'Please select at least one interest tag.'
+    }
+  },
+  learning: {
+    levelStage: 'Stage {stage}, Part {part}',
+    start: 'Start',
+    currentLevel: {
+      title: 'Buying clothes at a mall',
+      desc: 'Learn Cantonese expressions for shopping'
+    },
+    level1: { title: 'Treasure rewards' },
+    level2: { title: 'Basic dialogues' },
+    level3: { title: 'Cultural stories' },
+    level4: { title: 'Intermediate practice' },
+    level5: { title: 'Challenge mode' },
+    level6: { title: 'Advanced lessons' },
+    msg: {
+      startLearning: 'Let\'s start learning!',
+      needPrerequisite: 'Please complete prerequisite levels first.',
+      rewardClaimed: 'Rewards claimed!',
+      heartsNotEnough: 'Not enough hearts. Please wait for recovery.',
+      pageInProgress: {
+        lesson: 'Lesson page is under development',
+        story: 'Story page is under development',
+        challenge: 'Challenge page is under development'
+      }
+    },
+    treasure: {
+      title: 'Treasure rewards',
+      content: 'You got:\n• 50 points\n• 5 gems\n• New avatar frame',
+      claim: 'Claim'
+    },
+    challenge: {
+      title: 'Challenge mode',
+      confirmContent: 'Challenge mode costs 2 hearts. Start now?'
+    }
+  },
+  mine: {
+    tapToLogin: 'Tap to log in',
+    userId: 'ID',
+    notLoggedIn: 'Not logged in',
+    menu: {
+      studyHistory: 'Study history'
+    },
+    msg: {
+      featureInProgress: '{feature} is under development'
+    }
+  },
+  home: {
+    bgAlt: 'Home background'
+  },
+  regionExplore: {
+    mapAlt: 'Map background'
+  },
+  cities: {
+    zhaoqing: 'Zhaoqing',
+    guangzhou: 'Guangzhou',
+    foshan: 'Foshan',
+    dongguan: 'Dongguan',
+    shenzhen: 'Shenzhen',
+    jiangmen: 'Jiangmen',
+    huizhou: 'Huizhou',
+    zhuhai: 'Zhuhai',
+    hong_kong: 'Hong Kong',
+    macau: 'Macau',
+    zhongshan: 'Zhongshan'
+  },
+  study: {
+    items: {
+      toneNatural: 'Tone naturalness',
+      pronAccuracy: 'Pronunciation accuracy',
+      fluency: 'Fluency',
+      errors: 'Mispronunciations'
+    },
+    countUnit: '{n} issues',
+    viewMore: 'View more details'
+  },
+  regionDetail: {
+    intro: 'A major hometown of overseas Chinese with over 2,000 years of history, serving as a hub for overseas affairs, trade, culture, and tourism in the Greater Bay Area.',
+    ipAlt: 'Cartoon girl',
+    features: 'Highlights',
+    goods: 'Local goods',
+    categories: {
+      souvenir: 'Souvenirs',
+      craft: 'Handicrafts',
+      cultural: 'Cultural products'
+    },
+    featureImages: {
+      1: {
+        name: 'Kaiping Diaolou',
+        desc: 'Defensive residential towers and a UNESCO World Heritage site.'
+      },
+      2: {
+        name: 'Kaiping Diaolou',
+        desc: 'Defensive residential towers and a UNESCO World Heritage site.'
+      }
+    },
+    products: {
+      souvenir: {
+        1: 'Dried tangerine peel cake',
+        2: 'Dried tangerine peel tea',
+        3: 'Mini green tangerine'
+      },
+      craft: {
+        1: 'Handicraft 1',
+        2: 'Handicraft 2',
+        3: 'Handicraft 3'
+      },
+      cultural: {
+        1: 'Cultural product 1',
+        2: 'Cultural product 2',
+        3: 'Cultural product 3'
+      }
+    }
+  }
+}

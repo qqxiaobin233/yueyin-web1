@@ -1,0 +1,983 @@
+<template>
+  <div class="chat-page">
+    <div class="chat-container">
+      <!-- 新增/修改：新增头部条（固定不随消息滚动），贴合微信小程序布局 -->
+      <div class="chat-header" v-show="isHeaderShow">
+        <div class="chat-header-left">{{ t('chat.title') }}</div>
+        <div class="chat-header-right">
+          <div class="chat-topic">
+            <span class="chat-topic-label">{{ t('chat.topicLabel') }}</span>
+            <div class="chat-topic-select">
+              <select class="chat-topic-select-input" v-model="currentCity">
+                <option v-for="city in cityOptions" :key="city" :value="city">{{ t('cities.' + city) }}</option>
+              </select>
+            </div>
+          </div>
+          <button class="chat-header-toggle" type="button" @click="toggleHeader">{{ t('chat.collapse') }}</button>
+        </div>
+      </div>
+      <!-- 新增/修改：头部条收起后的占位控制条，避免无法展开 -->
+      <div class="chat-header-collapsed" v-show="!isHeaderShow">
+        <button class="chat-header-toggle" type="button" @click="toggleHeader">{{ t('chat.expand') }}</button>
+      </div>
+
+      <div class="chat-suggestions" v-show="isHeaderShow && currentCitySuggestions.length">
+        <button
+          v-for="q in currentCitySuggestions"
+          :key="q"
+          class="chat-suggestion-link"
+          type="button"
+          @click="applySuggestion(q)"
+        >
+          {{ q }}
+        </button>
+      </div>
+
+      <div class="messages-scroll" ref="messagesScroll">
+        <div class="messages-list">
+          <div 
+            v-for="(message) in messages" 
+            :key="message.id"
+            class="message-item"
+            :class="{ 'user-message': message.type === 'user', 'ip-message': message.type === 'ip' }"
+          >
+            <!-- 新增/修改：重构消息行结构（头像与气泡分离），便于做尖角与头像精确对齐 -->
+            <div v-if="message.type === 'user'" class="message-row message-row-user">
+              <div class="message-bubble user-bubble-msg">
+                <div class="user-content bubble-with-tail">
+                  <img v-if="message.isImage && message.imageUrl" class="message-image" :src="message.imageUrl" />
+                  <audio v-if="message.isVoice && message.voiceUrl" class="message-audio" :src="message.voiceUrl" controls></audio>
+                  <span class="message-text" v-if="message.content && !message.isVoice && !message.isImage">
+                    {{ message.content }}
+                  </span>
+                  <span class="message-time">{{ message.time }}</span>
+                </div>
+              </div>
+              <img class="user-avatar chat-avatar" src="/images/avatar.png" />
+            </div>
+
+            <div v-else class="message-row message-row-ip">
+              <img class="ip-avatar chat-avatar" src="/images/ip-character.png" />
+              <div class="message-bubble ip-bubble-msg">
+                <div class="ip-content bubble-with-tail">
+                  <span class="message-text" :class="{ 'generating-text': message.isGenerating }">
+                    {{ message.content }}
+                  </span>
+                  <span class="message-time" v-if="!message.isGenerating">{{ message.time }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-bar">
+        <div
+          class="composer"
+          :class="{ 'is-dragover': isDragOver }"
+          @dragenter.prevent="onDragEnter"
+          @dragover.prevent="onDragOver"
+          @dragleave.prevent="onDragLeave"
+          @drop.prevent="onDrop"
+        >
+          <div class="composer-preview" v-if="pendingImagePreviewUrl">
+            <img class="composer-preview-img" :src="pendingImagePreviewUrl" alt="待发送图片" />
+            <button class="composer-preview-remove" type="button" @click="removePendingImage">×</button>
+          </div>
+          <div class="composer-row">
+            <div class="composer-input">
+              <button class="composer-icon-btn" type="button" @click="triggerImagePick" aria-label="上传图片">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="M8.5 21h7c3 0 4.5-1.5 4.5-4.5v-9C20 4.5 18.5 3 15.5 3h-7C5.5 3 4 4.5 4 7.5v9C4 19.5 5.5 21 8.5 21Z" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="m4.5 16 4-3.8a2 2 0 0 1 2.8.1l1 1a2 2 0 0 0 2.8.1l3.9-3.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+
+              <textarea
+                ref="textInputRef"
+                class="composer-textarea"
+                :placeholder="t('chat.placeholder')"
+                v-model="inputText"
+                rows="1"
+                @input="onTextareaInput"
+                @keydown.enter.exact.prevent="sendTextMessage"
+              />
+
+              <button
+                class="composer-icon-btn"
+                type="button"
+                :class="{ 'is-recording': isRecording }"
+                @pointerdown.prevent="startRecording"
+                @pointerup.prevent="stopRecording"
+                @pointercancel.prevent="cancelRecording"
+                @pointerleave.prevent="onPointerLeave"
+                aria-label="语音输入"
+              >
+                <svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="M19 11a7 7 0 0 1-14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  <path d="M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  <path d="M8 21h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </button>
+
+              <button
+                class="composer-send"
+                type="button"
+                :disabled="!canSend"
+                @click="sendTextMessage"
+                aria-label="发送"
+              >
+                <svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M7 12h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  <path d="m13 8 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+
+              <input
+                ref="imageInputRef"
+                class="hidden-file-input"
+                type="file"
+                accept="image/*"
+                @change="onImagePicked"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, nextTick, computed, onBeforeUnmount } from 'vue'
+import { ChatAPI, UploadAPI, SpeechAPI } from '@/api'
+import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
+
+const { t, tm } = useI18n()
+
+const messagesScroll = ref(null)
+const messages = ref([])
+const inputText = ref('')
+const userId = ref('')
+const sessionId = ref('')
+const textInputRef = ref(null)
+const imageInputRef = ref(null)
+
+const isDragOver = ref(false)
+
+const isRecording = ref(false)
+let mediaRecorder = null
+let recordChunks = []
+let recordTimeoutId = null
+
+const pendingImageFile = ref(null)
+const pendingImagePreviewUrl = ref('')
+
+// 新增/修改：头部条显示状态（用于收起/展开），贴合微信小程序交互
+const isHeaderShow = ref(true)
+
+const cityOptions = [
+  'guangzhou',
+  'shenzhen',
+  'zhuhai',
+  'foshan',
+  'huizhou',
+  'dongguan',
+  'zhongshan',
+  'jiangmen',
+  'zhaoqing',
+  'hong_kong',
+  'macau'
+]
+
+const currentCity = ref('guangzhou')
+const stripQuestionPrefix = (s) => {
+  if (!s) return ''
+  return s
+    .replace(/^[\s]*(?:[①②③④⑤⑥⑦⑧⑨⑩]|\d+)[\.、\s]*/g, '')
+    .trim()
+}
+
+const currentCitySuggestions = computed(() => {
+  try {
+    const suggestions = tm(`chat.suggestions.${currentCity.value}`)
+    return (Array.isArray(suggestions) ? suggestions : []).map(stripQuestionPrefix)
+  } catch (e) {
+    return []
+  }
+})
+
+const canSend = computed(() => !!inputText.value.trim() || !!pendingImageFile.value)
+
+// 新增/修改：头部条收起/展开切换
+const toggleHeader = () => {
+  isHeaderShow.value = !isHeaderShow.value
+}
+
+// 初始化用户ID
+const initUser = () => {
+  const cached = localStorage.getItem('yueyin_user_id')
+  const id = cached || `user-${Date.now()}`
+  if (!cached) {
+    localStorage.setItem('yueyin_user_id', id)
+  }
+  userId.value = id
+}
+
+// 加载历史消息
+const loadHistory = async () => {
+  try {
+    const res = await ChatAPI.getHistory({
+      userId: userId.value,
+      page: 1,
+      limit: 50
+    })
+    messages.value = (res.messages || []).reverse()
+    sessionId.value = res.sessionId || sessionId.value
+    scrollToBottom()
+  } catch (error) {
+    console.warn('获取聊天历史失败', error)
+  }
+}
+
+// 滚动到底部
+const scrollToBottom = () => {
+  nextTick(() => {
+    if (messagesScroll.value) {
+      messagesScroll.value.scrollTop = messagesScroll.value.scrollHeight
+    }
+  })
+}
+
+// 输入变化
+const onInputChange = () => {
+  // 处理输入变化
+}
+
+// 发送文字消息
+const sendTextMessage = async () => {
+  const hasText = !!inputText.value.trim()
+  const hasImage = !!pendingImageFile.value
+  if (!hasText && !hasImage) return
+
+  const messageContent = inputText.value.trim() || (hasImage ? '请分析一下这张图片' : '')
+  const isImageMessage = hasImage
+  
+  // 构建用户消息
+  const userMessage = {
+    id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    type: 'user',
+    content: messageContent,
+    time: new Date().toLocaleTimeString()
+  }
+
+  let imageUrl = null
+  if (isImageMessage) {
+    userMessage.isImage = true
+    userMessage.imageUrl = pendingImagePreviewUrl.value
+  }
+  
+  messages.value.push(userMessage)
+  
+  // 立即显示"正在生成回复中..."的消息
+  const generatingId = `generating-${Date.now()}`
+  const generatingMessage = {
+    id: generatingId,
+    type: 'ip',
+    content: t('chat.generating'),
+    time: new Date().toLocaleTimeString(),
+    isGenerating: true
+  }
+  
+  messages.value.push(generatingMessage)
+  inputText.value = ''
+  nextTick(() => {
+    const el = textInputRef.value
+    if (!el) return
+    el.style.height = 'auto'
+  })
+  scrollToBottom()
+
+  try {
+    if (isImageMessage) {
+      const uploadRes = await UploadAPI.uploadImage(pendingImageFile.value, userId.value)
+      imageUrl = uploadRes.imageUrl
+      if (!imageUrl) {
+        throw new Error(t('chat.uploadFailed'))
+      }
+    }
+
+    const reply = await ChatAPI.sendMessage({
+      message: messageContent,
+      region: currentCity.value,
+      messageType: isImageMessage ? 'image' : 'text',
+      imageData: imageUrl || undefined,
+      userId: userId.value,
+      sessionId: sessionId.value
+    })
+
+    // 替换生成中的消息为实际回复
+    const index = messages.value.findIndex(msg => msg.id === generatingId)
+    if (index !== -1) {
+      messages.value[index] = {
+        ...messages.value[index],
+        content: reply.reply || t('chat.noReply'),
+        time: reply.timestamp || new Date().toLocaleTimeString(),
+        isGenerating: false
+      }
+    }
+    
+    sessionId.value = reply.sessionId || sessionId.value
+    if (isImageMessage) {
+      clearPendingImage()
+    }
+    scrollToBottom()
+  } catch (error) {
+    console.error('发送消息失败', error)
+    // 移除生成中的消息
+    const index = messages.value.findIndex(msg => msg.id === generatingId)
+    if (index !== -1) {
+      messages.value.splice(index, 1)
+    }
+    ElMessage.error(t('chat.sendFailed'))
+  }
+}
+
+// 显示更多选项
+const showMoreOptions = () => {
+  ElMessage.info(t('chat.moreComing'))
+}
+
+const applySuggestion = (text) => {
+  inputText.value = text
+  nextTick(() => {
+    if (textInputRef.value) {
+      textInputRef.value.focus()
+    }
+  })
+}
+
+const triggerImagePick = () => {
+  if (imageInputRef.value) {
+    imageInputRef.value.value = ''
+    imageInputRef.value.click()
+  }
+}
+
+const setPendingImage = (file) => {
+  if (!file) return
+  if (!file.type || !file.type.startsWith('image/')) {
+    ElMessage.warning(t('chat.onlyImages'))
+    return
+  }
+  clearPendingImage()
+  pendingImageFile.value = file
+  pendingImagePreviewUrl.value = URL.createObjectURL(file)
+}
+
+const clearPendingImage = () => {
+  pendingImageFile.value = null
+  if (pendingImagePreviewUrl.value) {
+    try { URL.revokeObjectURL(pendingImagePreviewUrl.value) } catch (e) {}
+  }
+  pendingImagePreviewUrl.value = ''
+}
+
+const removePendingImage = () => {
+  clearPendingImage()
+}
+
+const onImagePicked = async (e) => {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  setPendingImage(file)
+}
+
+const onDragEnter = () => {
+  isDragOver.value = true
+}
+
+const onDragOver = () => {
+  isDragOver.value = true
+}
+
+const onDragLeave = () => {
+  isDragOver.value = false
+}
+
+const onDrop = async (e) => {
+  isDragOver.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (!file) return
+  setPendingImage(file)
+}
+
+const onTextareaInput = () => {
+  nextTick(() => {
+    const el = textInputRef.value
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+  })
+}
+
+const downsampleTo16kMono = async (blob) => {
+  const arrayBuffer = await blob.arrayBuffer()
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext
+  const audioContext = new AudioContextCtor()
+  let audioBuffer
+  try {
+    audioBuffer = await audioContext.decodeAudioData(arrayBuffer)
+  } finally {
+    try { await audioContext.close() } catch (e) {}
+  }
+
+  const targetSampleRate = 16000
+  const duration = audioBuffer.duration
+  const frameCount = Math.ceil(duration * targetSampleRate)
+  const offline = new OfflineAudioContext(1, frameCount, targetSampleRate)
+  const source = offline.createBufferSource()
+  source.buffer = audioBuffer
+  source.connect(offline.destination)
+  source.start(0)
+  const rendered = await offline.startRendering()
+  const channelData = rendered.getChannelData(0)
+
+  const pcmBuffer = new ArrayBuffer(channelData.length * 2)
+  const view = new DataView(pcmBuffer)
+  for (let i = 0; i < channelData.length; i++) {
+    let s = Math.max(-1, Math.min(1, channelData[i]))
+    const int16 = s < 0 ? s * 0x8000 : s * 0x7fff
+    view.setInt16(i * 2, int16, true)
+  }
+  return new Blob([pcmBuffer], { type: 'audio/pcm' })
+}
+
+const startRecording = async () => {
+  if (isRecording.value) return
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    recordChunks = []
+    mediaRecorder = new MediaRecorder(stream)
+
+    mediaRecorder.ondataavailable = (evt) => {
+      if (evt.data && evt.data.size > 0) {
+        recordChunks.push(evt.data)
+      }
+    }
+
+    mediaRecorder.onstop = async () => {
+      try {
+        const blob = new Blob(recordChunks, { type: mediaRecorder?.mimeType || 'audio/webm' })
+        const pcmBlob = await downsampleTo16kMono(blob)
+        const file = new File([pcmBlob], `record-${Date.now()}.pcm`, { type: 'audio/pcm' })
+        const res = await SpeechAPI.transcribe(file, userId.value)
+        if (res && res.text) {
+          inputText.value = (inputText.value ? `${inputText.value} ` : '') + res.text
+          nextTick(() => {
+            if (textInputRef.value) {
+              textInputRef.value.focus()
+            }
+          })
+          onTextareaInput()
+        }
+      } catch (err) {
+        ElMessage.error(err?.message || '语音识别失败')
+      } finally {
+        try {
+          stream.getTracks().forEach(t => t.stop())
+        } catch (e) {}
+      }
+    }
+
+    isRecording.value = true
+    mediaRecorder.start()
+    recordTimeoutId = window.setTimeout(() => {
+      stopRecording()
+    }, 10000)
+  } catch (e) {
+    ElMessage.error(t('chat.micDenied'))
+    isRecording.value = false
+  }
+}
+
+const stopRecording = () => {
+  if (!isRecording.value) return
+  isRecording.value = false
+  if (recordTimeoutId) {
+    window.clearTimeout(recordTimeoutId)
+    recordTimeoutId = null
+  }
+  try {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop()
+    }
+  } catch (e) {}
+}
+
+const cancelRecording = () => {
+  if (!isRecording.value) return
+  isRecording.value = false
+  recordChunks = []
+  if (recordTimeoutId) {
+    window.clearTimeout(recordTimeoutId)
+    recordTimeoutId = null
+  }
+  try {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop()
+    }
+  } catch (e) {}
+}
+
+const onPointerLeave = () => {
+  if (isRecording.value) {
+    stopRecording()
+  }
+}
+
+onMounted(() => {
+  initUser()
+  loadHistory()
+})
+
+onBeforeUnmount(() => {
+  clearPendingImage()
+})
+</script>
+
+<style scoped>
+.chat-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f5f5;
+}
+
+.chat-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  /* 新增/修改：缩减左右留白 + 限制最大宽度并居中（PC 端减少无效空白） */
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 12px;
+  min-height: 0;
+}
+
+/* 新增/修改：头部条样式（固定在容器顶部，不随消息滚动） */
+.chat-header {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #e5e5e5;
+  padding: 0 8px;
+  flex: 0 0 auto;
+}
+
+.chat-header-left {
+  font-size: 15px;
+  font-weight: 700;
+  color: #333;
+}
+
+.chat-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-topic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #666;
+}
+
+.chat-topic-select {
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: #e9f7f0;
+  color: #0b8f5a;
+}
+
+.chat-topic-select-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #0b8f5a;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-header-toggle {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #e5e5e5;
+  border-radius: 14px;
+  background: #fff;
+  color: #333;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 8px 2px;
+}
+
+.chat-suggestion-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  color: #0b8f5a;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-suggestion-link:hover {
+  color: #08724a;
+}
+
+/* 新增/修改：头部收起态（保留一条细小控制条，避免无法展开） */
+.chat-header-collapsed {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #e5e5e5;
+  padding: 0 8px;
+  flex: 0 0 auto;
+}
+
+.messages-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.24rem 0.24rem 0.12rem;
+  min-height: 0;
+}
+
+.messages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.message-item {
+  display: flex;
+  margin-bottom: 0.2rem;
+}
+
+.user-message {
+  justify-content: flex-end;
+}
+
+.ip-message {
+  justify-content: flex-start;
+}
+
+.message-bubble {
+  display: flex;
+  align-items: flex-end;
+  max-width: 68%;
+}
+
+.user-bubble-msg {
+  flex-direction: row-reverse;
+}
+
+.ip-bubble-msg {
+  flex-direction: row;
+}
+
+.user-content {
+  background-color: #91e9c3;
+  color: #333;
+  padding: 0.2rem 0.3rem;
+  border-radius: 0.2rem;
+  border-top-right-radius: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.ip-content {
+  background-color: #fff;
+  color: #333;
+  padding: 0.2rem 0.3rem;
+  border-radius: 0.2rem;
+  border-top-left-radius: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+/* 新增/修改：消息行布局（头像与气泡对齐尖角） */
+.message-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+}
+
+.message-row-ip {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.message-row-user {
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* 新增/修改：统一头像尺寸（40x40），并使用 margin-top 对齐尖角垂直位置 */
+.chat-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-top: 12px;
+  flex: 0 0 auto;
+}
+
+/* 新增/修改：覆盖旧头像样式，避免 margin 影响对齐 */
+.user-avatar,
+.ip-avatar {
+  margin: 0;
+}
+
+/* 新增/修改：气泡尖角（伪元素）+ 尖角与头像对齐（top: 12px 与头像 margin-top 一致） */
+.bubble-with-tail {
+  position: relative;
+}
+
+.ip-content.bubble-with-tail::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 12px;
+  width: 0;
+  height: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-right: 8px solid #fff;
+}
+
+.user-content.bubble-with-tail::before {
+  content: '';
+  position: absolute;
+  right: -8px;
+  top: 12px;
+  width: 0;
+  height: 0;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 8px solid #91e9c3;
+}
+
+.message-text {
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.generating-text {
+  color: #999;
+  font-style: italic;
+}
+
+.message-time {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 新增/修改：旧头像尺寸定义移除，统一由 .chat-avatar 控制（用于尖角对齐） */
+
+.message-image {
+  max-width: 4rem;
+  max-height: 4rem;
+  border-radius: 0.1rem;
+  margin-bottom: 0.1rem;
+}
+
+.message-audio {
+  width: 4rem;
+  margin-bottom: 0.1rem;
+}
+
+.input-bar {
+  position: sticky;
+  bottom: 0;
+  background-color: transparent;
+  padding: 12px;
+  display: flex;
+  align-items: stretch;
+  border-top: none;
+  box-shadow: none;
+}
+
+.composer {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composer.is-dragover {
+  outline: 2px dashed rgba(11, 143, 90, 0.45);
+  outline-offset: -6px;
+}
+
+.composer-preview {
+  position: relative;
+  width: 84px;
+  height: 60px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e5e5e5;
+  background: #fafafa;
+}
+
+.composer-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.composer-preview-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 14px;
+  line-height: 18px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.composer-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.composer-input {
+  width: 100%;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 18px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.composer-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 28px;
+  max-height: 140px;
+  resize: none;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #333;
+  background: transparent;
+  padding-top: 2px;
+}
+
+.composer-textarea::placeholder {
+  color: #bbb;
+}
+
+.composer-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #eaeaea;
+  border-radius: 10px;
+  background: #fff;
+  color: #333;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.composer-icon-btn:hover {
+  background: #f7f7f7;
+}
+
+.composer-icon-btn.is-recording {
+  border-color: rgba(11, 143, 90, 0.5);
+  background: rgba(145, 233, 195, 0.35);
+}
+
+.composer-send {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background-color: #91e9c3;
+  color: #333;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.composer-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.composer-send:hover:not(:disabled) {
+  filter: brightness(0.98);
+}
+
+.hidden-file-input {
+  display: none;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+}
+
+.chat-suggestion-link {
+  border: 1px solid rgba(145, 233, 195, 0.9);
+  background: #e9f7f0;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #0b8f5a;
+  cursor: pointer;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.chat-suggestion-link:hover {
+  background: rgba(145, 233, 195, 0.35);
+}
+</style>
