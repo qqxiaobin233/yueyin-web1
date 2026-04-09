@@ -10,7 +10,7 @@ export default {
   },
 
   auth: {
-    brandTitle: '倾下讲下',
+    brandTitle: '智启粤韵',
     login: {
       title: '登录',
       subtitle: '登录您的账号',
