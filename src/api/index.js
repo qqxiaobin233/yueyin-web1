@@ -420,6 +420,56 @@ export const ChatAPI = {
     return request('/api/chat/send', 'POST', payload)
   },
 
+  async sendMessageStream(payload, options = {}) {
+    const url = `${API_BASE_URL}/api/chat/send/stream`
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(options.headers || {})
+    }
+
+    const lang = storage.get('lang')
+    if (lang === 'zh' || lang === 'en') {
+      headers['Accept-Language'] = lang
+    }
+
+    const token = storage.get('token')
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+
+    return fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    })
+  },
+
+  async sendWebMessageStream(payload, options = {}) {
+    const url = `${API_BASE_URL}/api/chat/web/send/stream`
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(options.headers || {})
+    }
+
+    const lang = storage.get('lang')
+    if (lang === 'zh' || lang === 'en') {
+      headers['Accept-Language'] = lang
+    }
+
+    const token = storage.get('token')
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+
+    return fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    })
+  },
+
   async getHistory(params) {
     return request('/api/chat/history', 'GET', params)
   },

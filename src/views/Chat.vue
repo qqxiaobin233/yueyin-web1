@@ -60,9 +60,17 @@
               <img class="ip-avatar chat-avatar" src="/images/ip-character.png" />
               <div class="message-bubble ip-bubble-msg">
                 <div class="ip-content bubble-with-tail">
-                  <span class="message-text" :class="{ 'generating-text': message.isGenerating }">
-                    {{ message.content }}
-                  </span>
+                  <div v-if="message.isGenerating && !message.hasFirstToken" class="typing-indicator" aria-label="思考中">
+                    <span class="dot"></span>
+                    <span class="dot"></span>
+                    <span class="dot"></span>
+                  </div>
+                  <span
+                    v-else
+                    class="message-text"
+                    :class="{ 'md-text': true }"
+                    v-html="renderIpContent(message)"
+                  ></span>
                   <span class="message-time" v-if="!message.isGenerating">{{ message.time }}</span>
                 </div>
               </div>
@@ -252,6 +260,197 @@ const scrollToBottom = () => {
   })
 }
 
+const createSseParser = () => {
+  let buffer = ''
+  return {
+    feed(text) {
+      buffer += text
+      const events = []
+
+      while (true) {
+        const idx = buffer.indexOf('\n\n')
+        if (idx === -1) break
+        const rawEvent = buffer.slice(0, idx)
+        buffer = buffer.slice(idx + 2)
+
+        const lines = rawEvent.split(/\r?\n/)
+        let eventName = 'message'
+        let dataLines = []
+        for (const line of lines) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim() || 'message'
+          } else if (line.startsWith('data:')) {
+            let dataPart = line.slice(5)
+            if (dataPart.startsWith(' ')) {
+              dataPart = dataPart.slice(1)
+            }
+            dataLines.push(dataPart)
+          }
+        }
+        const data = dataLines.join('\n')
+        events.push({ event: eventName, data })
+      }
+
+      return events
+    }
+  }
+}
+
+const safeJsonParse = (s) => {
+  try {
+    return JSON.parse(s)
+  } catch (e) {
+    return null
+  }
+}
+
+const escapeHtml = (s) => {
+  if (s == null) return ''
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+const stripMarkdownForStreaming = (s) => {
+  if (!s) return ''
+  return String(s)
+    .replace(/^\s*#{3,4}\s+/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '')
+    .replace(/\*\*/g, '')
+}
+
+const smartAppendStreaming = (prev, next) => {
+  const a = prev || ''
+  const b = next || ''
+  if (!a) return b
+  if (!b) return a
+  const last = a.slice(-1)
+  const first = b.slice(0, 1)
+  const isAsciiWord = (ch) => /[A-Za-z0-9]/.test(ch)
+
+  // If two ASCII word fragments are adjacent without whitespace/punctuation between them,
+  // insert a space for readability (display only, rawContent stays untouched).
+  if (isAsciiWord(last) && isAsciiWord(first)) {
+    return a + ' ' + b
+  }
+  return a + b
+}
+
+const renderBasicMarkdown = (raw) => {
+  const text = escapeHtml(raw || '')
+  const lines = text.split(/\r?\n/)
+  let html = ''
+  let inUl = false
+
+  const closeUl = () => {
+    if (inUl) {
+      html += '</ul>'
+      inUl = false
+    }
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    const h3 = trimmed.match(/^###\s+(.*)$/)
+    const h4 = trimmed.match(/^####\s+(.*)$/)
+    const li = trimmed.match(/^[-*]\s+(.*)$/)
+
+    if (h4) {
+      closeUl()
+      html += `<div class="md-h4">${h4[1]}</div>`
+      continue
+    }
+    if (h3) {
+      closeUl()
+      html += `<div class="md-h3">${h3[1]}</div>`
+      continue
+    }
+    if (li) {
+      if (!inUl) {
+        html += '<ul class="md-ul">'
+        inUl = true
+      }
+      html += `<li>${li[1]}</li>`
+      continue
+    }
+
+    closeUl()
+    if (!trimmed) {
+      html += '<br />'
+      continue
+    }
+    html += `<div>${trimmed}</div>`
+  }
+  closeUl()
+
+  // bold **text**
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  // italic *text*
+  html = html.replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>')
+
+  return html
+}
+
+const renderIpContent = (message) => {
+  if (!message) return ''
+  if (message.isGenerating) {
+    // streaming 阶段仅展示去掉 markdown 符号后的内容，避免 ** / ### 等造成闪烁
+    return escapeHtml(message.displayContent || '')
+  }
+  return renderBasicMarkdown(message.content || '')
+}
+
+const createThrottledScrollToBottom = (intervalMs = 80) => {
+  let timer = null
+  return () => {
+    if (timer) return
+    timer = window.setTimeout(() => {
+      timer = null
+      scrollToBottom()
+    }, intervalMs)
+  }
+}
+
+const createThrottledAppender = (intervalMs = 50, maxCharsPerFlush = 40) => {
+  let pending = ''
+  let timer = null
+
+  const scheduleDrain = (flushFn) => {
+    if (timer) return
+    timer = setTimeout(() => {
+      timer = null
+      if (!pending) return
+      const chunk = pending.slice(0, maxCharsPerFlush)
+      pending = pending.slice(maxCharsPerFlush)
+      flushFn(chunk)
+      if (pending) {
+        scheduleDrain(flushFn)
+      }
+    }, intervalMs)
+  }
+
+  return {
+    push(delta, flushFn) {
+      if (!delta) return
+      pending += delta
+      scheduleDrain(flushFn)
+    },
+    flush(flushFn) {
+      if (!pending) return
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
+      const chunk = pending
+      pending = ''
+      flushFn(chunk)
+    }
+  }
+}
+
 // 输入变化
 const onInputChange = () => {
   // 处理输入变化
@@ -287,7 +486,10 @@ const sendTextMessage = async () => {
   const generatingMessage = {
     id: generatingId,
     type: 'ip',
-    content: t('chat.generating'),
+    content: '',
+    rawContent: '',
+    displayContent: '',
+    hasFirstToken: false,
     time: new Date().toLocaleTimeString(),
     isGenerating: true
   }
@@ -310,7 +512,7 @@ const sendTextMessage = async () => {
       }
     }
 
-    const reply = await ChatAPI.sendMessage({
+    const res = await ChatAPI.sendWebMessageStream({
       message: messageContent,
       region: currentCity.value,
       messageType: isImageMessage ? 'image' : 'text',
@@ -319,18 +521,114 @@ const sendTextMessage = async () => {
       sessionId: sessionId.value
     })
 
-    // 替换生成中的消息为实际回复
+    if (!res.ok || !res.body) {
+      throw new Error(`HTTP ${res.status}`)
+    }
+
     const index = messages.value.findIndex(msg => msg.id === generatingId)
     if (index !== -1) {
       messages.value[index] = {
         ...messages.value[index],
-        content: reply.reply || t('chat.noReply'),
-        time: reply.timestamp || new Date().toLocaleTimeString(),
+        // status 期间显示 typing indicator，不显示丑的文本
+        isGenerating: true,
+        hasFirstToken: false
+      }
+    }
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    const parser = createSseParser()
+    const appender = createThrottledAppender(50)
+    const scheduleScroll = createThrottledScrollToBottom(80)
+
+    let donePayload = null
+    let firstTokenArrived = false
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      const text = decoder.decode(value, { stream: true })
+      const events = parser.feed(text)
+      for (const evt of events) {
+        if (evt.event === 'status') {
+          // 首 token 前立即进入 typing indicator（避免空白等待）
+          const idx = messages.value.findIndex(msg => msg.id === generatingId)
+          if (idx !== -1) {
+            messages.value[idx] = {
+              ...messages.value[idx],
+              isGenerating: true,
+              hasFirstToken: false
+            }
+          }
+        }
+        if (evt.event === 'delta') {
+          if (!firstTokenArrived) {
+            firstTokenArrived = true
+            const idx = messages.value.findIndex(msg => msg.id === generatingId)
+            if (idx !== -1) {
+              messages.value[idx] = {
+                ...messages.value[idx],
+                hasFirstToken: true,
+                rawContent: '',
+                displayContent: '',
+                isGenerating: true
+              }
+            }
+          }
+          appender.push(evt.data, (chunk) => {
+            const idx = messages.value.findIndex(msg => msg.id === generatingId)
+            if (idx !== -1) {
+              const prevRaw = messages.value[idx].rawContent || ''
+              const nextRaw = prevRaw + (chunk || '')
+              messages.value[idx] = {
+                ...messages.value[idx],
+                rawContent: nextRaw,
+                displayContent: smartAppendStreaming(
+                  (messages.value[idx].displayContent || ''),
+                  stripMarkdownForStreaming(chunk || '')
+                ),
+                isGenerating: true
+              }
+            }
+            scheduleScroll()
+          })
+        } else if (evt.event === 'done') {
+          donePayload = safeJsonParse(evt.data)
+        }
+      }
+    }
+
+    appender.flush((chunk) => {
+      const idx = messages.value.findIndex(msg => msg.id === generatingId)
+      if (idx !== -1) {
+        const prevRaw = messages.value[idx].rawContent || ''
+        const nextRaw = prevRaw + (chunk || '')
+        messages.value[idx] = {
+          ...messages.value[idx],
+          rawContent: nextRaw,
+          displayContent: smartAppendStreaming(
+            (messages.value[idx].displayContent || ''),
+            stripMarkdownForStreaming(chunk || '')
+          ),
+          isGenerating: true
+        }
+      }
+    })
+
+    const accumulated = messages.value.find(m => m.id === generatingId)?.rawContent || ''
+    const finalReply = donePayload?.reply || accumulated || ''
+    const finalTime = donePayload?.timestamp || new Date().toLocaleTimeString()
+
+    const finalIndex = messages.value.findIndex(msg => msg.id === generatingId)
+    if (finalIndex !== -1) {
+      messages.value[finalIndex] = {
+        ...messages.value[finalIndex],
+        content: (finalReply || t('chat.noReply')),
+        time: finalTime,
         isGenerating: false
       }
     }
-    
-    sessionId.value = reply.sessionId || sessionId.value
+
+    sessionId.value = donePayload?.sessionId || sessionId.value
     if (isImageMessage) {
       clearPendingImage()
     }
@@ -792,9 +1090,86 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
+.md-text {
+  white-space: pre-wrap;
+}
+
+.md-h3 {
+  font-weight: 700;
+  font-size: 15px;
+  margin: 8px 0 6px;
+}
+
+.md-h4 {
+  font-weight: 700;
+  font-size: 14px;
+  margin: 8px 0 6px;
+  opacity: 0.95;
+}
+
+.md-ul {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+}
+
+.md-ul li {
+  margin: 4px 0;
+}
+
+.typing-indicator {
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+}
+
+.typing-indicator .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  animation: typingBounce 1.2s infinite ease-in-out;
+}
+
+.typing-indicator .dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-indicator .dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typingBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 0.75;
+  }
+}
+
 .generating-text {
   color: #999;
   font-style: italic;
+}
+
+.generating-text::after {
+  content: '...';
+  display: inline-block;
+  margin-left: 4px;
+  width: 18px;
+  overflow: hidden;
+  vertical-align: baseline;
+  animation: dots 1.2s steps(4, end) infinite;
+  opacity: 0.9;
+}
+
+@keyframes dots {
+  0% { width: 0; }
+  100% { width: 18px; }
 }
 
 .message-time {
