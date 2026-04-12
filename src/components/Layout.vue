@@ -130,6 +130,7 @@ const { t, locale } = useI18n()
 const toggleLang = () => {
   const next = locale.value === 'zh' ? 'en' : 'zh'
   setLocale(next)
+  window.location.reload()
 }
 
 // 用户名 - 从本地存储或默认值获取

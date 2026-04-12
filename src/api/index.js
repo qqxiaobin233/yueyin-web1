@@ -3,7 +3,8 @@ import { storage } from '@/utils/storage'
 import { i18n } from '@/i18n'
 
 // API 基础地址（可通过环境变量配置）
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://8.138.10.215:8081'
+// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
 
 // 创建 axios 实例
 const api = axios.create({
