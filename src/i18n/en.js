@@ -66,7 +66,7 @@ export default {
   },
   app: {
     title: 'Cantonese Learning Platform',
-    brand: 'Talking C'
+    brand: 'Yue'
   },
   lang: {
     zh: '中文',
@@ -673,7 +673,9 @@ export default {
     categories: {
       souvenir: 'Souvenirs',
       craft: 'Handicrafts',
-      cultural: 'Cultural products'
+      cultural: 'Cultural products',
+      landmarks: 'Attractions',
+      activities: 'Activities'
     },
     featureImages: {
       1: {

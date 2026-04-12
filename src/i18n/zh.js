@@ -66,7 +66,7 @@ export default {
   },
   app: {
     title: '粤语学习平台',
-    brand: '倾下'
+    brand: '粤韵'
   },
 
   lang: {
@@ -674,7 +674,9 @@ export default {
     categories: {
       souvenir: '特色手信',
       craft: '工艺小物',
-      cultural: '文创产品'
+      cultural: '文创产品',
+      landmarks: '热门景点',
+      activities: '特色活动'
     },
     featureImages: {
       1: {

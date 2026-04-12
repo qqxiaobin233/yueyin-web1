@@ -23,10 +23,10 @@
             </el-icon>
           </div>
           <div v-show="userMenuOpen" class="user-menu">
-            <button class="user-menu-item" type="button" @click.stop="goToProfile">
+            <!-- <button class="user-menu-item" type="button" @click.stop="goToProfile">
               <el-icon class="user-menu-icon"><User /></el-icon>
               <span>{{ t('userMenu.profile') }}</span>
-            </button>
+            </button> -->
             <button class="user-menu-item" type="button" @click.stop="logout">
               <el-icon class="user-menu-icon"><SwitchButton /></el-icon>
               <span>{{ t('userMenu.logout') }}</span>
@@ -215,22 +215,22 @@ const navItems = [
     path: '/chat',
     text: 'nav.chat',
     icon: 'ChatDotRound'
-  },
-  {
-    path: '/pronunciation',
-    text: 'nav.pronunciation',
-    icon: 'EditPen'
-  },
-  {
-    path: '/cantonese-learning',
-    text: 'nav.cantoneseLearning',
-    icon: 'VideoPlay'
-  },
-  {
-    path: '/profile',
-    text: 'nav.profile',
-    icon: 'User'
   }
+  // {
+  //   path: '/pronunciation',
+  //   text: 'nav.pronunciation',
+  //   icon: 'EditPen'
+  // },
+  // {
+  //   path: '/cantonese-learning',
+  //   text: 'nav.cantoneseLearning',
+  //   icon: 'VideoPlay'
+  // },
+  // {
+  //   path: '/profile',
+  //   text: 'nav.profile',
+  //   icon: 'User'
+  // }
 ]
 
 const isActive = (path) => {
@@ -472,6 +472,12 @@ onBeforeUnmount(() => {
   padding: 16px 0;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
   overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: 140px;
+  }
 }
 
 .nav-item {

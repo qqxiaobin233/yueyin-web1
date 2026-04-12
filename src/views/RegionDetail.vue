@@ -5,10 +5,16 @@
       <!-- 左侧面板：文字介绍 + IP形象（2/5宽度） -->
       <div class="left-panel">
         <div class="intro-text">
-          {{ t('regionDetail.intro') }}
+          <template v-if="loading">
+            loading...
+          </template>
+          <template v-else>
+            {{ regionInfo?.desc || '' }}
+          </template>
         </div>
         <div class="character-container">
-          <img class="character-image" src="/images/ip-jiangmen.png" :alt="t('regionDetail.ipAlt')" />
+          <div v-if="loading" class="loading-block"></div>
+          <img v-else-if="regionIp" class="character-image" :src="regionIp" :alt="t('regionDetail.ipAlt')" />
         </div>
       </div>
       
@@ -21,7 +27,9 @@
           <div class="feature-content">
             <div class="feature-image-container">
               <div class="carousel-wrapper">
+                <div v-if="loading" class="loading-block"></div>
                 <div 
+                  v-else
                   class="carousel-slide"
                   :style="{ transform: `translateX(-${currentImageIndex * 100}%)` }"
                 >
@@ -36,8 +44,8 @@
                       :alt="image.name"
                     />
                     <div class="feature-text-overlay">
-                      <h3 class="feature-title">{{ t(image.nameKey) }}</h3>
-                      <p class="feature-desc">{{ t(image.descKey) }}</p>
+                      <h3 class="feature-title">{{ image.name }}</h3>
+                      <p class="feature-desc">{{ image.desc }}</p>
                     </div>
                   </div>
                 </div>
@@ -76,7 +84,9 @@
 
           <!-- 当前分类下的商品列表 -->
           <div class="products-container">
+            <div v-if="loading" class="loading-block"></div>
             <div
+              v-else
               v-for="(product, index) in currentProducts"
               :key="index"
               class="product-item"
@@ -86,10 +96,10 @@
                 <img
                   class="product-image"
                   :src="product.image"
-                  :alt="t(product.nameKey)"
+                  :alt="product.name"
                 />
                 <div class="product-name-bar">
-                  <span class="product-name">{{ t(product.nameKey) }}</span>
+                  <span class="product-name">{{ product.name }}</span>
                 </div>
               </div>
             </div>
@@ -101,31 +111,36 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { ImageAPI } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
 
 const { t } = useI18n()
 
+const regionId = computed(() => {
+  const raw = route.params?.id
+  if (raw === null || typeof raw === 'undefined') return null
+  const id = Number(raw)
+  return Number.isFinite(id) ? id : null
+})
+
+const regionInfo = ref(null)
+
+const loading = ref(false)
+
+const regionIp = computed(() => {
+  return regionInfo.value?.ip || ''
+})
+
 // 当前显示的图片索引
 const currentImageIndex = ref(0)
 
 // 地区特色图片数据
-const featureImages = ref([
-  {
-    nameKey: 'regionDetail.featureImages.1.name',
-    descKey: 'regionDetail.featureImages.1.desc',
-    src: '/images/kaiping-diaolou.jpg'
-  },
-  {
-    nameKey: 'regionDetail.featureImages.2.name',
-    descKey: 'regionDetail.featureImages.2.desc',
-    src: '/images/kaiping-diaolou.jpg'
-  }
-])
+const featureImages = ref([])
 
 // 当前显示的图片
 const currentImage = computed(() => {
@@ -134,65 +149,36 @@ const currentImage = computed(() => {
 
 // 轮播切换图片
 const switchImage = () => {
-  currentImageIndex.value = (currentImageIndex.value + 1) % featureImages.value.length
+  const len = featureImages.value.length
+  if (len <= 1) return
+  currentImageIndex.value = (currentImageIndex.value + 1) % len
 }
 
 let carouselTimer = null
 
 // 当前选中的分类
-const currentCategory = ref('souvenir')
+const currentCategory = ref('')
 
-// 分类数据
-const categories = ref([
-  { type: 'souvenir', nameKey: 'regionDetail.categories.souvenir' },
-  { type: 'craft', nameKey: 'regionDetail.categories.craft' },
-  { type: 'cultural', nameKey: 'regionDetail.categories.cultural' }
-])
+const categoryMeta = [
+  { type: 'clothing', nameKey: 'regionDetail.categories.souvenir' },
+  { type: 'food', nameKey: 'regionDetail.categories.craft' },
+  { type: 'feature', nameKey: 'regionDetail.categories.cultural' },
+  { type: 'landmarks', nameKey: 'regionDetail.categories.landmarks' },
+  { type: 'activities', nameKey: 'regionDetail.categories.activities' }
+]
+
+// 分类数据（仅展示后端返回非空的大类）
+const categories = computed(() => {
+  return categoryMeta.filter((c) => (products.value?.[c.type] || []).length > 0)
+})
 
 // 商品数据
 const products = ref({
-  souvenir: [
-    {
-      nameKey: 'regionDetail.products.souvenir.1',
-      image: '/images/topic1.png'
-    },
-    {
-      nameKey: 'regionDetail.products.souvenir.2',
-      image: '/images/topic2.png'
-    },
-    {
-      nameKey: 'regionDetail.products.souvenir.3',
-      image: '/images/topic3.png'
-    }
-  ],
-  craft: [
-    {
-      nameKey: 'regionDetail.products.craft.1',
-      image: '/images/topic1.png'
-    },
-    {
-      nameKey: 'regionDetail.products.craft.2',
-      image: '/images/topic2.png'
-    },
-    {
-      nameKey: 'regionDetail.products.craft.3',
-      image: '/images/topic3.png'
-    }
-  ],
-  cultural: [
-    {
-      nameKey: 'regionDetail.products.cultural.1',
-      image: '/images/topic1.png'
-    },
-    {
-      nameKey: 'regionDetail.products.cultural.2',
-      image: '/images/topic2.png'
-    },
-    {
-      nameKey: 'regionDetail.products.cultural.3',
-      image: '/images/topic3.png'
-    }
-  ]
+  clothing: [],
+  food: [],
+  landmarks: [],
+  feature: [],
+  activities: []
 })
 
 // 当前显示的商品列表
@@ -212,12 +198,73 @@ const viewProduct = (product) => {
   // router.push(`/product-detail?id=${product.id}`)
 }
 
-onMounted(() => {
-  // 自动轮播地区特色图片
-  carouselTimer = setInterval(() => {
-    switchImage()
-  }, 4000)
-})
+const restartCarouselIfNeeded = () => {
+  if (carouselTimer) {
+    clearInterval(carouselTimer)
+    carouselTimer = null
+  }
+
+  if (featureImages.value.length > 1) {
+    carouselTimer = setInterval(() => {
+      switchImage()
+    }, 4000)
+  }
+}
+
+const loadRegionDetail = async (id) => {
+  try {
+    loading.value = true
+    regionInfo.value = null
+    featureImages.value = []
+    currentCategory.value = ''
+    products.value = {
+      clothing: [],
+      food: [],
+      landmarks: [],
+      feature: [],
+      activities: []
+    }
+
+    const detail = await ImageAPI.getRegionDetail(id)
+    const info = detail?.regionInfo || null
+    regionInfo.value = info
+
+    const feats = Array.isArray(detail?.featureImages) ? detail.featureImages : []
+    featureImages.value = feats.map((f, index) => ({
+      src: f.image || '/images/kaiping-diaolou.jpg',
+      name: f.name || `特色${index + 1}`,
+      desc: f.desc || ''
+    }))
+
+    currentImageIndex.value = 0
+    restartCarouselIfNeeded()
+
+    products.value = {
+      clothing: normalizeProducts(info?.clothing),
+      food: normalizeProducts(info?.food),
+      landmarks: normalizeProducts(info?.landmarks),
+      feature: normalizeProducts(info?.feature),
+      activities: normalizeProducts(info?.activities)
+    }
+
+    const firstCategory = categories.value[0]?.type
+    currentCategory.value = firstCategory || ''
+  } catch (e) {
+    console.error('加载地区详情失败:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+const normalizeProducts = (list) => {
+  if (!Array.isArray(list)) return []
+  return list.map((p) => ({
+    id: p?.id,
+    name: String(p?.name || p?.title || '').trim() || '未命名',
+    image: p?.image || '/images/topic1.png',
+    description: p?.description || ''
+  }))
+}
 
 onUnmounted(() => {
   if (carouselTimer) {
@@ -225,19 +272,32 @@ onUnmounted(() => {
     carouselTimer = null
   }
 })
+
+watch(
+  () => regionId.value,
+  (id) => {
+    if (!id) {
+      router.replace('/region-explore/intro')
+      return
+    }
+    loadRegionDetail(id)
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
 .region-detail-page {
   width: 100%;
-  height: 100vh;
+  height: auto;
   min-height: 100vh;
   background: linear-gradient(135deg, #b2e6e6 0%, #85d8d8 100%);
   padding: 16px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  overflow: hidden; /* 本页不出现整体滚动条 */
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .main-content {
@@ -477,6 +537,7 @@ onUnmounted(() => {
   width: 100%;
   flex: 1;
   margin-top: 4px;
+  flex-wrap: wrap;
 }
 
 .category-titles {
@@ -513,7 +574,7 @@ onUnmounted(() => {
 }
 
 .product-item {
-  flex: 1;
+  flex: 0 0 calc(50% - 9px);
   cursor: pointer;
   display: flex;
 }
@@ -558,21 +619,28 @@ onUnmounted(() => {
     flex-direction: column;
     height: auto;
   }
-  
+
+  .region-detail-page {
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .left-panel {
     width: 100%;
     height: auto;
   }
-  
+
   .right-panel {
     width: 100%;
     height: auto;
   }
-  
+
   .category-titles {
     flex-wrap: wrap;
   }
-  
+
   .category-title-item {
     flex: 1 1 calc(33.333% - 12px);
     min-width: 120px;
@@ -583,44 +651,53 @@ onUnmounted(() => {
   .region-detail-page {
     padding: 12px;
   }
-  
+
   .main-content {
     gap: 16px;
   }
-  
+
   .left-panel {
     padding: 16px;
   }
-  
+
   .section-title-banner {
     font-size: 18px;
     padding: 12px 20px;
   }
-  
+
   .intro-text {
     font-size: 14px;
   }
-  
+
   .feature-image-container {
     height: 200px;
   }
-  
+
   .feature-title {
     font-size: 18px;
   }
-  
+
   .feature-desc {
     font-size: 13px;
   }
-  
+
   .category-titles {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .category-title-item {
     width: 100%;
     flex: none;
+  }
+
+  .products-container {
+    flex: none;
+    flex-wrap: wrap;
+  }
+
+  .product-item {
+    flex: 0 0 calc(50% - 9px);
   }
 }
 </style>

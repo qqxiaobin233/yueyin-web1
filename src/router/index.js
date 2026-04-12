@@ -135,12 +135,6 @@ const routes = [
         meta: { title: '编辑地址' }
       },
       {
-        path: '/profile',
-        name: 'Profile',
-        component: Profile,
-        meta: { title: '个人资料' }
-      },
-      {
         path: '/mall',
         name: 'Mall',
         component: Mall,
@@ -153,22 +147,10 @@ const routes = [
         meta: { title: '粤语' }
       },
       {
-        path: '/cantonese-learning',
-        name: 'CantoneseLearning',
-        component: CantoneseLearning,
-        meta: { title: '粤语学习' }
-      },
-      {
         path: '/vip',
         name: 'Vip',
         component: Vip,
         meta: { title: '会员' }
-      },
-      {
-        path: '/pronunciation',
-        name: 'Pronunciation',
-        component: Pronunciation,
-        meta: { title: '发音' }
       },
       {
         path: '/search',
