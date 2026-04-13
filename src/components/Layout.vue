@@ -3,10 +3,19 @@
     <!-- 顶部导航栏 -->
     <div class="top-header">
       <div class="header-left">
+        <button
+          v-if="isMobile"
+          class="menu-toggle"
+          type="button"
+          @click.stop="openSidebar"
+          aria-label="Open menu"
+        >
+          <el-icon class="menu-toggle-icon"><Menu /></el-icon>
+        </button>
         <div class="logo">
           <span class="logo-text">{{ t('app.brand') }}</span>
         </div>
-        <div class="header-title">{{ t('app.title') }}</div>
+        <div class="header-title" v-if="!isMobile">{{ t('app.title') }}</div>
       </div>
       <div class="header-right">
         <button class="lang-toggle" type="button" @click.stop="toggleLang">
@@ -38,9 +47,21 @@
 
     <div class="main-layout">
       <!-- 左侧导航栏 -->
-      <div class="sidebar">
-        <div 
-          v-for="(item, index) in navItems" 
+      <div
+        class="sidebar"
+        :class="{ 'sidebar-mobile': isMobile, open: sidebarOpen }"
+      >
+        <button
+          v-if="isMobile"
+          class="sidebar-close"
+          type="button"
+          @click.stop="closeSidebar"
+          aria-label="Close menu"
+        >
+          <el-icon class="sidebar-close-icon"><Close /></el-icon>
+        </button>
+        <div
+          v-for="(item, index) in navItems"
           :key="index"
           class="nav-item-wrapper"
         >
@@ -99,6 +120,13 @@
         <router-view />
       </div>
     </div>
+
+    <div
+      v-if="isMobile"
+      class="sidebar-overlay"
+      :class="{ show: sidebarOpen }"
+      @click="closeSidebar"
+    />
   </div>
 </template>
 
@@ -106,7 +134,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { 
+import {
   House,
   MapLocation,
   ChatDotRound,
@@ -117,7 +145,9 @@ import {
   Check,
   ArrowDown,
   ArrowRight,
-  SwitchButton
+  SwitchButton,
+  Menu,
+  Close,
 } from '@element-plus/icons-vue'
 import { storage } from '@/utils/storage'
 import { setLocale } from '@/i18n'
@@ -126,6 +156,24 @@ const route = useRoute()
 const router = useRouter()
 
 const { t, locale } = useI18n()
+
+const isMobile = ref(false)
+const sidebarOpen = ref(false)
+
+const updateIsMobile = () => {
+  isMobile.value = window.matchMedia('(max-width: 768px)').matches
+  if (!isMobile.value) {
+    sidebarOpen.value = false
+  }
+}
+
+const openSidebar = () => {
+  sidebarOpen.value = true
+}
+
+const closeSidebar = () => {
+  sidebarOpen.value = false
+}
 
 const toggleLang = () => {
   const next = locale.value === 'zh' ? 'en' : 'zh'
@@ -191,7 +239,7 @@ const navItems = [
   {
     path: '/home',
     text: 'nav.home',
-    icon: 'House'
+    icon: 'House',
   },
   {
     path: '/region-explore',
@@ -200,38 +248,38 @@ const navItems = [
     children: [
       {
         path: '/region-explore/intro',
-        text: 'nav.regionIntro'
+        text: 'nav.regionIntro',
       },
       {
         path: '/region-explore/news',
-        text: 'nav.regionNews'
+        text: 'nav.regionNews',
       },
       {
         path: '/region-explore/attractions',
-        text: 'nav.regionAttractions'
-      }
-    ]
+        text: 'nav.regionAttractions',
+      },
+    ],
   },
   {
     path: '/chat',
     text: 'nav.chat',
-    icon: 'ChatDotRound'
-  }
+    icon: 'ChatDotRound',
+  },
   // {
   //   path: '/pronunciation',
   //   text: 'nav.pronunciation',
-  //   icon: 'EditPen'
+  //   icon: 'EditPen',
   // },
   // {
   //   path: '/cantonese-learning',
   //   text: 'nav.cantoneseLearning',
-  //   icon: 'VideoPlay'
+  //   icon: 'VideoPlay',
   // },
   // {
   //   path: '/profile',
   //   text: 'nav.profile',
-  //   icon: 'User'
-  // }
+  //   icon: 'User',
+  // },
 ]
 
 const isActive = (path) => {
@@ -244,6 +292,9 @@ const isSubActive = (path) => {
 
 const navigateTo = (path) => {
   router.push(path)
+  if (isMobile.value) {
+    closeSidebar()
+  }
 }
 
 // 记录哪些菜单处于展开状态（key 为父级 path）
@@ -256,7 +307,7 @@ const isMenuExpanded = (path) => {
 const toggleSubMenu = (path) => {
   expandedMenus.value = {
     ...expandedMenus.value,
-    [path]: !expandedMenus.value[path]
+    [path]: !expandedMenus.value[path],
   }
 }
 
@@ -266,7 +317,7 @@ const handleNavClick = (item) => {
     // 自动展开
     expandedMenus.value = {
       ...expandedMenus.value,
-      [item.path]: true
+      [item.path]: true,
     }
     navigateTo(item.children[0].path)
   } else if (item.path) {
@@ -279,12 +330,14 @@ const expandMenuByRoute = () => {
   if (route.path.startsWith('/region-explore')) {
     expandedMenus.value = {
       ...expandedMenus.value,
-      '/region-explore': true
+      '/region-explore': true,
     }
   }
 }
 
 onMounted(() => {
+  updateIsMobile()
+  window.addEventListener('resize', updateIsMobile)
   getUserInfo()
   expandMenuByRoute()
 
@@ -292,6 +345,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateIsMobile)
   document.removeEventListener('click', closeUserMenu)
 })
 </script>
@@ -476,9 +530,93 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
-  .sidebar {
-    width: 140px;
+  .header-title {
+    display: none;
   }
+
+  .top-header {
+    padding: 0 14px;
+  }
+
+  .sidebar {
+    width: 80vw;
+    max-width: 320px;
+  }
+}
+
+.sidebar-mobile {
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 100vh;
+  z-index: 3000;
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+  padding-top: 56px;
+}
+
+.sidebar-mobile.open {
+  transform: translateX(0);
+}
+
+.sidebar-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e5e5e5;
+  background: #ffffff;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sidebar-close:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.sidebar-close-icon {
+  font-size: 20px;
+  color: #333;
+}
+
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 2500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.sidebar-overlay.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.menu-toggle {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.menu-toggle:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.menu-toggle-icon {
+  font-size: 22px;
+  color: #ffffff;
 }
 
 .nav-item {

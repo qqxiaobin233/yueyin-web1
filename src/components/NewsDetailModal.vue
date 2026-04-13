@@ -421,6 +421,8 @@ const formatNumber = (num) => {
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid #e0e0e0;
+  overflow-x: hidden;
+  word-break: break-word;
 }
 
 .full-content img {
@@ -429,6 +431,10 @@ const formatNumber = (num) => {
   display: block;
   margin: 12px auto;
   border-radius: 8px;
+}
+
+.full-content table {
+  max-width: 100%;
 }
 
 .news-detail-stats {

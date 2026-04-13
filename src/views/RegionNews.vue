@@ -603,6 +603,7 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.3s;
   border: 1px solid rgba(5, 93, 111, 0.1);
+  min-height: 44px;
 }
 
 .news-item:hover {
@@ -765,11 +766,31 @@ onMounted(() => {
 
   .news-item {
     flex-direction: column;
+    padding: 12px;
+    gap: 10px;
   }
 
   .news-image {
     width: 100%;
     height: 180px;
+  }
+
+  .news-title {
+    font-size: 15px;
+  }
+
+  .news-desc {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .news-image {
+    display: none;
+  }
+
+  .news-item {
+    padding: 10px 12px;
   }
 }
 </style>
