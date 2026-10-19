@@ -2,9 +2,19 @@ import axios from 'axios'
 import { storage } from '@/utils/storage'
 import { i18n } from '@/i18n'
 
-// API 基础地址（可通过环境变量配置）
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||'https://api-yueyin.qqxiaobin.top' ||'http://8.138.10.215:8081'
-// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+// API 基础地址
+// - 本地开发默认：空字符串 → 请求走 /api → Vite 代理到 http://localhost:8080
+// - 连远程：npm run dev:remote，或设置 VITE_API_BASE_URL=https://api-yueyin.qqxiaobin.top
+// - 生产构建默认：https://api-yueyin.qqxiaobin.top
+const resolveApiBaseUrl = () => {
+  const raw = import.meta.env.VITE_API_BASE_URL
+  if (raw != null && String(raw).trim() !== '') {
+    return String(raw).trim().replace(/\/+$/, '')
+  }
+  return import.meta.env.DEV ? '' : 'https://api-yueyin.qqxiaobin.top'
+}
+const API_BASE_URL = resolveApiBaseUrl()
+console.log(`[API配置] baseURL=${API_BASE_URL || '(relative /api → Vite proxy)'}`)
 
 // 创建 axios 实例
 const api = axios.create({
