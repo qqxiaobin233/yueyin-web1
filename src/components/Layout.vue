@@ -25,7 +25,7 @@
         </button>
         <div class="user-dropdown" @click.stop="toggleUserMenu">
           <div class="user-info">
-            <img class="user-avatar" src="/images/avatar.png" alt="用户头像" />
+            <img class="user-avatar" :src="userAvatar" alt="用户头像" @error="onUserAvatarError" />
             <span class="user-name">{{ userName }}</span>
             <el-icon class="user-caret" :class="{ open: userMenuOpen }">
               <ArrowDown />
@@ -67,7 +67,7 @@
         >
           <div
             class="nav-item"
-            :class="{ active: isActive(item.path) }"
+            :class="{ active: isActive(item) }"
             @click="handleNavClick(item)"
           >
             <el-icon class="nav-icon">
@@ -78,6 +78,7 @@
               <Switch v-else-if="item.icon === 'Switch'" />
               <VideoPlay v-else-if="item.icon === 'VideoPlay'" />
               <User v-else-if="item.icon === 'User'" />
+              <UserFilled v-else-if="item.icon === 'UserFilled'" />
             </el-icon>
             <span class="nav-text">{{ t(item.text) }}</span>
 
@@ -89,10 +90,6 @@
             >
               <ArrowDown v-if="isMenuExpanded(item.path)" />
               <ArrowRight v-else />
-            </el-icon>
-
-            <el-icon v-if="isActive(item.path)" class="check-icon">
-              <Check />
             </el-icon>
           </div>
 
@@ -142,12 +139,12 @@ import {
   Switch,
   VideoPlay,
   User,
-  Check,
   ArrowDown,
   ArrowRight,
   SwitchButton,
   Menu,
   Close,
+  UserFilled,
 } from '@element-plus/icons-vue'
 import { storage } from '@/utils/storage'
 import { setLocale } from '@/i18n'
@@ -183,6 +180,11 @@ const toggleLang = () => {
 
 // 用户名 - 从本地存储或默认值获取
 const userName = ref('用户')
+const userAvatar = ref('/images/avatar.png')
+
+const onUserAvatarError = (e) => {
+  if (e?.target) e.target.src = '/images/avatar.png'
+}
 
 const userMenuOpen = ref(false)
 
@@ -203,6 +205,11 @@ const getUserInfo = () => {
     // 如果没有存储，使用默认值
     userName.value = '用户'
   }
+  userAvatar.value = userInfo?.avatarUrl || '/images/avatar.png'
+}
+
+const onProfileUpdated = () => {
+  getUserInfo()
 }
 
 // 监听路由变化，当从个人信息页面返回时更新用户名 & 展开对应菜单
@@ -237,11 +244,6 @@ const logout = () => {
 // 菜单项 - 与小程序 top-navbar 组件中的 menuItems 保持一致
 const navItems = [
   {
-    path: '/home',
-    text: 'nav.home',
-    icon: 'House',
-  },
-  {
     path: '/region-explore',
     text: 'nav.regionExplore',
     icon: 'MapLocation',
@@ -265,6 +267,11 @@ const navItems = [
     text: 'nav.chat',
     icon: 'ChatDotRound',
   },
+  {
+    path: '/personal-center',
+    text: 'nav.personalCenter',
+    icon: 'UserFilled',
+  },
   // {
   //   path: '/pronunciation',
   //   text: 'nav.pronunciation',
@@ -282,8 +289,13 @@ const navItems = [
   // },
 ]
 
-const isActive = (path) => {
-  return route.path.startsWith(path)
+const isActive = (item) => {
+  const path = typeof item === 'string' ? item : item?.path
+  if (!path) return false
+  if (route.path === path || route.path.startsWith(`${path}/`)) return true
+  // 子菜单命中时父级也高亮
+  const children = (typeof item === 'object' && item.children) || []
+  return children.some((c) => route.path === c.path || route.path.startsWith(`${c.path}/`))
 }
 
 const isSubActive = (path) => {
@@ -312,14 +324,14 @@ const toggleSubMenu = (path) => {
 }
 
 const handleNavClick = (item) => {
-  // 有子菜单：点击主项时，保持原样式并跳转到第一个子菜单
+  // 有子菜单：点击主项时，保持原样式并跳转到其默认路径（未配置则跳第一个子菜单）
   if (item.children && item.children.length) {
     // 自动展开
     expandedMenus.value = {
       ...expandedMenus.value,
       [item.path]: true,
     }
-    navigateTo(item.children[0].path)
+    navigateTo(item.defaultPath || item.children[0].path)
   } else if (item.path) {
     navigateTo(item.path)
   }
@@ -342,11 +354,14 @@ onMounted(() => {
   expandMenuByRoute()
 
   document.addEventListener('click', closeUserMenu)
+  // 个人中心保存资料后，顶栏头像/昵称实时同步
+  window.addEventListener('user-profile-updated', onProfileUpdated)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateIsMobile)
   document.removeEventListener('click', closeUserMenu)
+  window.removeEventListener('user-profile-updated', onProfileUpdated)
 })
 </script>
 
@@ -519,14 +534,24 @@ onBeforeUnmount(() => {
 
 /* 左侧导航栏 */
 .sidebar {
-  width: 200px;
+  width: 216px;
   background-color: #ffffff;
   border-right: 1px solid #e5e5e5;
   display: flex;
   flex-direction: column;
-  padding: 16px 0;
+  padding: 18px 14px;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
   overflow-y: auto;
+}
+
+/* 菜单标题 */
+.sidebar-heading {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #9fb3b8;
+  padding: 0 12px;
+  margin: 2px 0 10px;
+  user-select: none;
 }
 
 @media (max-width: 768px) {
@@ -622,37 +647,44 @@ onBeforeUnmount(() => {
 .nav-item {
   display: flex;
   align-items: center;
-  padding: 10px 24px;
-  margin: 4px 12px;
-  border-radius: 8px;
+  padding: 11px 14px;
+  margin: 3px 0;
+  border-radius: 12px;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: background-color 0.25s ease, color 0.25s ease, transform 0.15s ease;
   color: #666;
   position: relative;
 }
 
 .nav-item:hover {
-  background-color: #f5f5f5;
+  background-color: #f2f9f7;
+  color: #055d6f;
 }
 
 .nav-item.active {
-  background: linear-gradient(135deg, rgba(145, 233, 195, 0.2) 0%, rgba(77, 208, 225, 0.2) 100%);
+  background: linear-gradient(135deg, rgba(145, 233, 195, 0.28) 0%, rgba(77, 208, 225, 0.24) 100%);
   color: #055d6f;
-  font-weight: 500;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(77, 208, 225, 0.35);
 }
 
 .nav-item.active .nav-icon {
-  color: #91e9c3;
+  color: #12b5a5;
 }
 
 .nav-icon {
-  font-size: 20px;
+  font-size: 19px;
   margin-right: 12px;
   color: #999;
+  transition: color 0.25s ease;
+}
+
+.nav-item:hover .nav-icon {
+  color: #055d6f;
 }
 
 .nav-item.active .nav-icon {
-  color: #91e9c3;
+  color: #12b5a5;
 }
 
 .nav-text {
@@ -663,6 +695,7 @@ onBeforeUnmount(() => {
 .expand-icon {
   font-size: 14px;
   color: #999;
+  transition: transform 0.25s ease;
 }
 
 .nav-item.active .expand-icon {
@@ -674,30 +707,41 @@ onBeforeUnmount(() => {
 }
 
 .sub-nav-list {
-  margin-left: 52px;
-  margin-top: 2px;
+  position: relative;
+  margin: 2px 0 6px 26px;
+  padding-left: 12px;
+}
+
+.sub-nav-list::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(77, 208, 225, 0.4);
 }
 
 .sub-nav-item {
-  padding: 4px 0;
+  padding: 7px 10px;
+  margin: 2px 0;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 13px;
   color: #777;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .sub-nav-item.active {
+  background: rgba(145, 233, 195, 0.3);
   color: #055d6f;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .sub-nav-item:hover {
+  background: #f2f9f7;
   color: #055d6f;
-}
-
-.check-icon {
-  font-size: 16px;
-  color: #91e9c3;
-  margin-left: 8px;
 }
 
 /* 主内容区 */

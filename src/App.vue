@@ -55,4 +55,74 @@ html {
   align-items: center;
   justify-content: center;
 }
+
+/* =========================
+ * 全局 Toast（ElMessage）美化
+ * 统一为圆角胶囊 + 毛玻璃 + 品牌色系
+ * ========================= */
+.el-message {
+  --el-message-bg-color: rgba(6, 51, 61, 0.92);
+  --el-message-text-color: #ffffff;
+  --el-message-border-color: transparent;
+
+  border: none !important;
+  border-radius: 999px !important;
+  padding: 13px 24px !important;
+  background: rgba(6, 51, 61, 0.92) !important;
+  color: #ffffff !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(4, 44, 54, 0.35) !important;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  min-width: 160px;
+}
+
+.el-message .el-message__icon {
+  font-size: 19px;
+}
+
+.el-message .el-message__content {
+  color: #ffffff !important;
+}
+
+.el-message .el-message__closeBtn {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+.el-message .el-message__closeBtn:hover {
+  color: #ffffff !important;
+}
+
+.el-message--success {
+  background: linear-gradient(135deg, rgba(6, 150, 116, 0.95), rgba(46, 230, 166, 0.92)) !important;
+}
+
+.el-message--success .el-message__icon,
+.el-message--success .el-message__content {
+  color: #ffffff !important;
+}
+
+.el-message--error {
+  background: linear-gradient(135deg, rgba(180, 35, 24, 0.95), rgba(255, 107, 107, 0.92)) !important;
+}
+
+.el-message--error .el-message__icon,
+.el-message--error .el-message__content {
+  color: #ffffff !important;
+}
+
+.el-message--warning {
+  background: linear-gradient(135deg, rgba(181, 71, 8, 0.95), rgba(255, 183, 0, 0.92)) !important;
+}
+
+.el-message--warning .el-message__icon,
+.el-message--warning .el-message__content {
+  color: #ffffff !important;
+}
+
+.el-message--info {
+  background: rgba(6, 51, 61, 0.92) !important;
+}
 </style>

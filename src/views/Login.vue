@@ -37,11 +37,6 @@
         />
       </div>
 
-      <div class="row">
-        <div class="hint">{{ t('auth.login.forgot') }}</div>
-        <button class="link" type="button" @click="onResetPassword">{{ t('auth.login.reset') }}</button>
-      </div>
-
       <button class="primary" type="button" :disabled="loading || !canSubmit" @click="onLogin">
         {{ loading ? t('auth.login.submitting') : t('auth.login.submit') }}
       </button>
@@ -56,7 +51,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { AuthAPI } from '@/api/index'
@@ -64,6 +59,7 @@ import { storage } from '@/utils/storage'
 import { setLocale } from '@/i18n'
 
 const router = useRouter()
+const route = useRoute()
 
 const { t, locale } = useI18n()
 
@@ -84,10 +80,6 @@ const goRegister = () => {
   router.push('/register')
 }
 
-const onResetPassword = () => {
-  ElMessage.info(t('auth.login.resetNotReady'))
-}
-
 const onLogin = async () => {
   if (!canSubmit.value) return
 
@@ -102,9 +94,11 @@ const onLogin = async () => {
 
     storage.set('token', res.token)
     storage.set('userInfo', {
-      name: res.username,
+      // 优先使用昵称/头像（个人中心修改后落在 nickname/avatarUrl 字段）
+      name: res.nickname || res.username,
       id: res.userId,
       email: res.email,
+      avatarUrl: res.avatarUrl || '',
       isVip: !!res.isVip
     })
 
@@ -113,7 +107,10 @@ const onLogin = async () => {
     }
 
     ElMessage.success(t('auth.login.ok'))
-    router.push('/')
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+      ? route.query.redirect
+      : '/'
+    router.push(redirect)
   } catch (e) {
     ElMessage.error(e?.message || t('auth.login.fail'))
   } finally {

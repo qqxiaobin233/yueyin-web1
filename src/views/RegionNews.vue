@@ -113,6 +113,8 @@
       :visible="showDetailModal"
       @update:visible="showDetailModal = $event"
       :news="selectedNews"
+      :liked="Boolean(selectedNews && interactionFlag(selectedNews, 'like'))"
+      :collected="Boolean(selectedNews && interactionFlag(selectedNews, 'collect'))"
       @like="handleLike"
       @collect="handleCollect"
       @share="handleShare"
@@ -122,9 +124,10 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { NewsAPI } from '@/api/index'
+import { NewsAPI, PersonalAPI } from '@/api/index'
 import NewsDetailModal from '@/components/NewsDetailModal.vue'
 import { useI18n } from 'vue-i18n'
+import { storage } from '@/utils/storage'
 
 const { t, locale } = useI18n()
 
@@ -171,6 +174,75 @@ const pagedNews = computed(() => newsList.value)
 const showDetailModal = ref(false)
 const selectedNews = ref(null)
 
+// ============ 浏览量 / 点赞 / 收藏（本地兜底 + 后端持久化） ============
+const VIEWS_STORE_KEY = 'article_views_map'
+const INTERACTION_STORE_KEY = 'article_interaction_map'
+
+// 文章唯一键（NewsVO 中 id 与 url 相同，均为原文链接）
+const keyOf = (news) => news?.url || news?.id || ''
+// 记录到后端的 targetId：固定用原文链接
+const targetIdOf = (news) => news?.url || news?.id || ''
+
+// 本地浏览量计数（后端统计列未迁移时也能正常累加并持久化）
+const localViews = ref(storage.get(VIEWS_STORE_KEY) || {})
+// 后端返回的点赞/收藏状态 { key: { like: true, collect: false } }
+const interactionMap = ref(storage.get(INTERACTION_STORE_KEY) || {})
+// 点赞数本地最近一次服务端值 { key: number }
+const localLikes = ref({})
+
+const persistViews = () => storage.set(VIEWS_STORE_KEY, localViews.value)
+const persistInteraction = () => storage.set(INTERACTION_STORE_KEY, interactionMap.value)
+
+const interactionFlag = (news, action) => !!interactionMap.value[keyOf(news)]?.[action]
+
+const setItemStat = (key, field, value) => {
+  ;[...allNewsList.value, ...newsList.value].forEach((n) => {
+    if (keyOf(n) === key) n[field] = value
+  })
+}
+
+/**
+ * 进入页面/刷新后同步：浏览量取本地与后端较大值，并拉取当前用户点赞收藏状态
+ */
+const syncArticleStats = async () => {
+  const list = allNewsList.value.filter((n) => keyOf(n))
+  if (!list.length) return
+
+  let viewsChanged = false
+  list.forEach((n) => {
+    const key = keyOf(n)
+    const serverViews = Number(n.views || 0)
+    const local = Number(localViews.value[key] || 0)
+    if (serverViews > local) {
+      localViews.value[key] = serverViews
+      viewsChanged = true
+    }
+    const shown = Math.max(local, serverViews)
+    if (shown !== serverViews) n.views = shown
+  })
+  if (viewsChanged) persistViews()
+
+  // 后端点赞/收藏状态优先，其次用本地缓存（离线/未迁移时仍保留用户操作）
+  try {
+    const states = await PersonalAPI.getInteractionStates('article', list.map((n) => targetIdOf(n)))
+    const merged = {}
+    list.forEach((n) => {
+      const key = keyOf(n)
+      const backend = states?.[targetIdOf(n)] || null
+      const cached = interactionMap.value[key] || {}
+      merged[key] = {
+        like: backend ? !!backend.like : !!cached.like,
+        collect: backend ? !!backend.collect : !!cached.collect
+      }
+    })
+    interactionMap.value = merged
+    persistInteraction()
+  } catch (e) {
+    interactionMap.value = interactionMap.value || storage.get(INTERACTION_STORE_KEY) || {}
+  }
+  applySearchFilter()
+}
+
 // 加载新闻（优先从数据库读取分页）
 const loadNews = async () => {
   loading.value = true
@@ -205,15 +277,15 @@ const loadNews = async () => {
       const retryRecords = retryRes?.records || []
       const retryTotal = retryRes?.total || 0
 
-      allNewsList.value = retryRecords
-      applySearchFilter()
-      totalPages.value = Math.max(1, Math.ceil(retryTotal / pageSize.value))
-      return
-    }
+    allNewsList.value = retryRecords
+    await syncArticleStats()
+    totalPages.value = Math.max(1, Math.ceil(retryTotal / pageSize.value))
+    return
+  }
 
-    allNewsList.value = records
-    applySearchFilter()
-    totalPages.value = Math.max(1, Math.ceil(total / pageSize.value))
+  allNewsList.value = records
+  await syncArticleStats()
+  totalPages.value = Math.max(1, Math.ceil(total / pageSize.value))
   } catch (error) {
     console.error('加载新闻失败:', error)
     allNewsList.value = []
@@ -355,8 +427,33 @@ const changePage = (page) => {
   }
 }
 
+// 进入详情：浏览量 +1（先本地累加立即展示，再写后端持久化）
+const bumpViews = async (news) => {
+  const key = keyOf(news)
+  if (!key) return
+  const cur = Number(news.views || localViews.value[key] || 0)
+  const next = cur + 1
+  localViews.value[key] = next
+  persistViews()
+  setItemStat(key, 'views', next)
+  if (selectedNews.value && keyOf(selectedNews.value) === key) {
+    selectedNews.value.views = next
+  }
+
+  const serverViews = await PersonalAPI.viewArticle(news.url || news.id)
+  if (typeof serverViews === 'number' && serverViews > next) {
+    localViews.value[key] = serverViews
+    persistViews()
+    setItemStat(key, 'views', serverViews)
+    if (selectedNews.value && keyOf(selectedNews.value) === key) {
+      selectedNews.value.views = serverViews
+    }
+  }
+}
+
 // 查看新闻详情
 const viewNewsDetail = async (news) => {
+  bumpViews(news)
   if (news?.url && !news.fullContent) {
     try {
       const detail = await NewsAPI.getRssArticleDetailFromDb(news.url)
@@ -368,23 +465,64 @@ const viewNewsDetail = async (news) => {
   } else {
     selectedNews.value = news
   }
+  if (selectedNews.value) {
+    selectedNews.value.views = localViews.value[keyOf(selectedNews.value)] ?? selectedNews.value.views
+  }
   showDetailModal.value = true
 }
 
-// 处理点赞
-const handleLike = ({ news, liked }) => {
-  // 更新列表中的点赞状态
-  const item = newsList.value.find(n => n.id === news.id)
-  if (item) {
-    item.likes = liked ? (item.likes || 0) + 1 : Math.max(0, (item.likes || 1) - 1)
+// 点赞/收藏统一落库（后端不可用时保留本地状态，刷新后依然有效）
+const syncInteraction = async (news, action, active) => {
+  const key = keyOf(news)
+  const entry = { ...(interactionMap.value[key] || {}) }
+  entry[action] = active
+  interactionMap.value = { ...interactionMap.value, [key]: entry }
+  persistInteraction()
+
+  const targetId = targetIdOf(news)
+  if (!targetId) return null
+
+  try {
+    const res = await PersonalAPI.toggleInteraction({
+      targetType: 'article',
+      targetId,
+      action,
+      title: news.title,
+      summary: news.content,
+      coverImage: news.image,
+      city: news.city,
+      source: news.source,
+      url: news.url || targetId
+    })
+    if (!res) return null
+    if (typeof res.active === 'boolean' && res.active !== active) {
+      const fixed = { ...(interactionMap.value[key] || {}) }
+      fixed[action] = res.active
+      interactionMap.value = { ...interactionMap.value, [key]: fixed }
+      persistInteraction()
+    }
+    // 后端返回的最新点赞数为准
+    if (typeof res.likes === 'number' && res.likes > 0) {
+      localLikes.value[key] = res.likes
+      setItemStat(key, 'likes', res.likes)
+    }
+    return res
+  } catch (e) {
+    console.error('同步点赞/收藏失败:', e)
+    return null
   }
-  console.log('新闻点赞:', news.title, liked)
+}
+
+// 处理点赞
+const handleLike = async ({ news, liked }) => {
+  const key = keyOf(news)
+  setItemStat(key, 'likes', Math.max(0, Number(news.likes || 0) + (liked ? 1 : -1)))
+  await syncInteraction(news, 'like', liked)
 }
 
 // 处理收藏
-const handleCollect = ({ news, collected }) => {
-  console.log('新闻收藏:', news.title, collected)
-  // 可以在这里调用API保存收藏状态
+const handleCollect = async ({ news, collected }) => {
+  await syncInteraction(news, 'collect', collected)
 }
 
 // 处理分享

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Home from '@/views/Home.vue'
+import { storage } from '@/utils/storage'
 import Chat from '@/views/Chat.vue'
 import Study from '@/views/Study.vue'
 import Mine from '@/views/Mine.vue'
@@ -18,6 +18,7 @@ import Mall from '@/views/Mall.vue'
 import Cantonese from '@/views/Cantonese.vue'
 import CantoneseLearning from '@/views/CantoneseLearning.vue'
 import Vip from '@/views/Vip.vue'
+import PersonalCenter from '@/views/PersonalCenter.vue'
 import Pronunciation from '@/views/Pronunciation.vue'
 import Search from '@/views/Search.vue'
 import TopicsDetail from '@/views/TopicsDetail.vue'
@@ -47,10 +48,10 @@ const routes = [
         redirect: '/region-explore'
       },
       {
-        path: '/home',
-        name: 'Home',
-        component: Home,
-        meta: { title: '首页' }
+        path: '/personal-center',
+        name: 'PersonalCenter',
+        component: PersonalCenter,
+        meta: { title: '个人中心' }
       },
       {
         path: '/chat',
@@ -179,8 +180,23 @@ const router = createRouter({
   routes
 })
 
-// 路由守卫 - 设置页面标题
+// 免登录白名单
+const publicPaths = ['/login', '/register']
+
+// 路由守卫 - 未登录强制跳转登录页；已登录访问登录/注册页时回到站内
 router.beforeEach((to, from, next) => {
+  const token = storage.get('token')
+
+  if (!token && !publicPaths.includes(to.path)) {
+    next({ path: '/login', query: { redirect: to.fullPath } })
+    return
+  }
+
+  if (token && publicPaths.includes(to.path)) {
+    next('/')
+    return
+  }
+
   if (to.meta.title) {
     document.title = `${to.meta.title} - 倾下讲下`
   }

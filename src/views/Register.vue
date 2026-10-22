@@ -227,9 +227,10 @@ const onRegister = async () => {
 
     storage.set('token', res.token)
     storage.set('userInfo', {
-      name: res.username,
+      name: res.nickname || res.username,
       id: res.userId,
       email: res.email,
+      avatarUrl: res.avatarUrl || '',
       isVip: !!res.isVip
     })
 
