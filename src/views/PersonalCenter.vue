@@ -264,10 +264,10 @@ const formatTime = (timeStr) => {
 }
 
 // ============ 文章详情弹窗（完整内容 + 点赞收藏与旅游攻略同步） ============
-// 与 RegionNews 共用同一份本地互动缓存，保证两个页面点赞收藏状态一致
-const INTERACTION_STORE_KEY = 'article_interaction_map'
-const interactionMap = ref(storage.get(INTERACTION_STORE_KEY) || {})
-const persistInteraction = () => storage.set(INTERACTION_STORE_KEY, interactionMap.value)
+// 与 RegionNews 共用同一份本地互动缓存（按用户隔离），保证两个页面点赞收藏状态一致
+const interactionStoreKey = () => `article_interaction_map_${PersonalAPI.getUserId() || 'guest'}`
+const interactionMap = ref(storage.get(interactionStoreKey()) || {})
+const persistInteraction = () => storage.set(interactionStoreKey(), interactionMap.value)
 
 const detailLiked = computed(() => {
   const key = detailNews.value?.url || detailNews.value?.id || ''
@@ -298,7 +298,9 @@ const openArticle = async (row) => {
   if (url) {
     PersonalAPI.viewArticle(url)
 
-    // 拉取完整文章（与旅游攻略详情一致），并合并后端点赞/收藏状态
+    // 拉取完整文章（与旅游攻略详情一致），并合并后端点赞/收藏状态：
+    // 已登录时一律以后端为准（后端无记录 = 未点赞/未收藏，不回退旧缓存，
+    // 避免新账号读到上一个账号的点赞收藏）；未登录保留本地缓存
     try {
       const [detail, states] = await Promise.all([
         NewsAPI.getRssArticleDetailFromDb(url),
@@ -306,10 +308,10 @@ const openArticle = async (row) => {
       ])
       const backend = states?.[url] || null
       const cached = interactionMap.value[url] || {}
-      // 后端有记录（任一状态）时以后端为准，否则保留本地缓存
+      const useBackend = !!PersonalAPI.getUserId()
       const merged = {
-        like: backend && typeof backend.like === 'boolean' ? backend.like : !!cached.like,
-        collect: backend && typeof backend.collect === 'boolean' ? backend.collect : !!cached.collect
+        like: useBackend ? !!backend?.like : !!cached.like,
+        collect: useBackend ? !!backend?.collect : !!cached.collect
       }
       interactionMap.value = { ...interactionMap.value, [url]: merged }
       persistInteraction()
@@ -503,6 +505,12 @@ watch(
   },
   { immediate: true }
 )
+
+// 中/英文切换时重新拉取点赞/收藏/预约列表：
+// 后端按请求语言回显数据库实时中/英标题摘要，切换后无需刷新页面即跟随变化
+watch(locale, () => {
+  loadData()
+})
 
 onMounted(() => {
   refreshLocalUser()

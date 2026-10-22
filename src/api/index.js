@@ -63,11 +63,92 @@ api.interceptors.response.use(
     return data
   },
   error => {
+    // 401 保持原始 error 透传给下方的"自动续期"拦截器处理（需要 error.response 判断）
+    if (error?.response?.status === 401 || error?.response?.data?.code === 401) {
+      return Promise.reject(error)
+    }
     console.error('API Error:', error)
     const message = error.response?.data?.message || error.message || '网络请求失败'
     return Promise.reject(new Error(message))
   }
 )
+
+// ==================== 401 自动刷新令牌 ====================
+// 访问令牌 2 小时过期。过期后：
+// 1. 有 refreshToken → 静默调用 /api/auth/refresh 换新 token 并重放原请求；
+// 2. 无 refreshToken 或刷新失败 → 清除过期登录态，匿名重放一次
+//    （公开读接口如地区详情可匿名访问，避免"进入网站一片空白，需退出重登"的问题）。
+let refreshingPromise = null
+
+const clearAuthStorage = () => {
+  storage.remove('token')
+  storage.remove('refreshToken')
+  storage.remove('userInfo')
+  try {
+    localStorage.removeItem('yueyin_user_id')
+  } catch (e) { /* ignore */ }
+}
+
+// 用 refreshToken 换新 accessToken（走原生 axios，避免被本实例拦截器递归处理）
+const doRefresh = async () => {
+  const refreshToken = storage.get('refreshToken')
+  if (!refreshToken) return null
+  // 单飞：并发多个 401 时只发起一次刷新
+  if (!refreshingPromise) {
+    refreshingPromise = axios
+      .post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken }, { timeout: 15000 })
+      .then(resp => {
+        const body = resp?.data
+        const vo = body && body.code === 200 ? body.data : null
+        if (!vo || !vo.token) return null
+        storage.set('token', vo.token)
+        if (vo.refreshToken) storage.set('refreshToken', vo.refreshToken)
+        return vo.token
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshingPromise = null
+      })
+  }
+  return refreshingPromise
+}
+
+const isUnauthorized = error =>
+  error?.response?.status === 401 || error?.response?.data?.code === 401
+
+api.interceptors.response.use(undefined, async error => {
+  const config = error?.config
+  if (!config || config._retried401 || String(config.url || '').includes('/api/auth/refresh')) {
+    throw new Error(error?.response?.data?.message || error.message || '请求失败')
+  }
+  if (!isUnauthorized(error)) throw error
+
+  // 尝试用 refreshToken 静默续期
+  const newToken = await doRefresh()
+  if (newToken) {
+    config._retried401 = true
+    config.headers = { ...(config.headers || {}), Authorization: `Bearer ${newToken}` }
+    return api.request(config)
+  }
+
+  // 刷新失败：说明登录态彻底失效，清掉过期 token 后匿名重放一次。
+  // 公开读接口（地区详情/新闻/资讯等）可匿名访问，可直接成功；
+  // 需要登录的接口会再次 401 并正常报错，由页面提示。
+  if (storage.get('token')) {
+    clearAuthStorage()
+    config._retried401 = true
+    const headers = { ...(config.headers || {}) }
+    delete headers.Authorization
+    config.headers = headers
+    try {
+      return await api.request(config)
+    } catch (e) {
+      window.dispatchEvent(new CustomEvent('auth-expired'))
+      throw new Error(e?.response?.data?.message || '登录已过期，请重新登录')
+    }
+  }
+  throw new Error(error?.response?.data?.message || error.message || '登录已过期，请重新登录')
+})
 
 // 通用请求封装
 const request = (path, method = 'GET', data = {}, options = {}) => {

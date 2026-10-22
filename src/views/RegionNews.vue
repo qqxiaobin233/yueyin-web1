@@ -176,7 +176,8 @@ const selectedNews = ref(null)
 
 // ============ 浏览量 / 点赞 / 收藏（本地兜底 + 后端持久化） ============
 const VIEWS_STORE_KEY = 'article_views_map'
-const INTERACTION_STORE_KEY = 'article_interaction_map'
+// 互动缓存按用户隔离（避免换号后读到上一个账号的点赞收藏），未登录归入 guest
+const interactionStoreKey = () => `article_interaction_map_${PersonalAPI.getUserId() || 'guest'}`
 
 // 文章唯一键（NewsVO 中 id 与 url 相同，均为原文链接）
 const keyOf = (news) => news?.url || news?.id || ''
@@ -186,12 +187,12 @@ const targetIdOf = (news) => news?.url || news?.id || ''
 // 本地浏览量计数（后端统计列未迁移时也能正常累加并持久化）
 const localViews = ref(storage.get(VIEWS_STORE_KEY) || {})
 // 后端返回的点赞/收藏状态 { key: { like: true, collect: false } }
-const interactionMap = ref(storage.get(INTERACTION_STORE_KEY) || {})
+const interactionMap = ref(storage.get(interactionStoreKey()) || {})
 // 点赞数本地最近一次服务端值 { key: number }
 const localLikes = ref({})
 
 const persistViews = () => storage.set(VIEWS_STORE_KEY, localViews.value)
-const persistInteraction = () => storage.set(INTERACTION_STORE_KEY, interactionMap.value)
+const persistInteraction = () => storage.set(interactionStoreKey(), interactionMap.value)
 
 const interactionFlag = (news, action) => !!interactionMap.value[keyOf(news)]?.[action]
 
@@ -222,23 +223,25 @@ const syncArticleStats = async () => {
   })
   if (viewsChanged) persistViews()
 
-  // 后端点赞/收藏状态优先，其次用本地缓存（离线/未迁移时仍保留用户操作）
-  try {
-    const states = await PersonalAPI.getInteractionStates('article', list.map((n) => targetIdOf(n)))
-    const merged = {}
-    list.forEach((n) => {
-      const key = keyOf(n)
-      const backend = states?.[targetIdOf(n)] || null
-      const cached = interactionMap.value[key] || {}
-      merged[key] = {
-        like: backend ? !!backend.like : !!cached.like,
-        collect: backend ? !!backend.collect : !!cached.collect
-      }
-    })
-    interactionMap.value = merged
-    persistInteraction()
-  } catch (e) {
-    interactionMap.value = interactionMap.value || storage.get(INTERACTION_STORE_KEY) || {}
+  // 已登录：以后端状态为准（后端没有记录就是未点赞/未收藏，不再回退旧缓存，
+  // 避免新账号读到上一个账号的点赞收藏）；未登录：保留本地缓存（游客本地体验）
+  if (PersonalAPI.getUserId()) {
+    try {
+      const states = await PersonalAPI.getInteractionStates('article', list.map((n) => targetIdOf(n)))
+      const merged = {}
+      list.forEach((n) => {
+        const key = keyOf(n)
+        const backend = states?.[targetIdOf(n)] || null
+        merged[key] = {
+          like: !!backend?.like,
+          collect: !!backend?.collect
+        }
+      })
+      interactionMap.value = merged
+      persistInteraction()
+    } catch (e) {
+      // 请求失败保留现有状态
+    }
   }
   applySearchFilter()
 }

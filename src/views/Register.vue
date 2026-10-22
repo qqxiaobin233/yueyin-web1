@@ -226,6 +226,7 @@ const onRegister = async () => {
     if (!res || !res.token) throw new Error(t('auth.register.fail'))
 
     storage.set('token', res.token)
+    if (res.refreshToken) storage.set('refreshToken', res.refreshToken)
     storage.set('userInfo', {
       name: res.nickname || res.username,
       id: res.userId,

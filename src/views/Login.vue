@@ -93,6 +93,7 @@ const onLogin = async () => {
     if (!res || !res.token) throw new Error(t('auth.login.fail'))
 
     storage.set('token', res.token)
+    if (res.refreshToken) storage.set('refreshToken', res.refreshToken)
     storage.set('userInfo', {
       // 优先使用昵称/头像（个人中心修改后落在 nickname/avatarUrl 字段）
       name: res.nickname || res.username,

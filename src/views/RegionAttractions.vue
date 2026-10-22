@@ -606,6 +606,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
 import api from '@/api'
 import { AssetAPI, AttractionAPI, PersonalAPI, RegionAPI } from '@/api'
 import { storage } from '@/utils/storage'
@@ -1011,7 +1012,9 @@ const submitBooking = async () => {
     })
     bookingVisible.value = false
     bookingGuide.value = null
-    showToast(t('attractions.booking.success'))
+    // 预约成功提示：用全局 ElMessage（原自定义 toast 只挂在定制行程视图里，
+    // 预约弹窗所在的景点详情视图根本渲染不到，导致成功后没有任何提示）
+    ElMessage.success(t('attractions.booking.success'))
   } catch (e) {
     const raw = String(e?.message || '')
     if (/No message|404|Not Found|502|Failed to fetch|Network Error/i.test(raw)) {

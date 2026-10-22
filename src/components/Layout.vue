@@ -235,6 +235,7 @@ const goToProfile = () => {
 
 const logout = () => {
   storage.remove('token')
+  storage.remove('refreshToken')
   storage.remove('userInfo')
   localStorage.removeItem('yueyin_user_id')
   closeUserMenu()
