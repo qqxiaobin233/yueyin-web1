@@ -78,14 +78,7 @@
               <span class="btn-icon">🔗</span>
               <span>{{ t('newsDetail.share') }}</span>
             </button>
-            <button 
-              v-if="news.url && news.url !== '#'"
-              class="action-btn view-original-btn"
-              @click="viewOriginal"
-            >
-              <span class="btn-icon">🔍</span>
-              <span>{{ t('newsDetail.viewOriginal') }}</span>
-            </button>
+            <!-- 已移除「查看原文」按钮：外源链接大多已失效/不可访问，直接去掉避免打开空白页 -->
           </div>
         </div>
         
@@ -115,6 +108,15 @@ const props = defineProps({
   news: {
     type: Object,
     default: null
+  },
+  // 由父组件统一提供的点赞/收藏状态（后端为准，null 时回退本地存储）
+  liked: {
+    type: Boolean,
+    default: null
+  },
+  collected: {
+    type: Boolean,
+    default: null
   }
 })
 
@@ -124,13 +126,19 @@ const isLiked = ref(false)
 const isCollected = ref(false)
 
 // 监听新闻变化，重置状态
-watch(() => props.news, (newNews) => {
-  if (newNews) {
-    // 从本地存储读取收藏和点赞状态
-    isLiked.value = localStorage.getItem(`news_liked_${newNews.id}`) === 'true'
-    isCollected.value = localStorage.getItem(`news_collected_${newNews.id}`) === 'true'
-  }
-}, { immediate: true })
+watch(
+  () => [props.news, props.liked, props.collected],
+  ([newNews, likedProp, collectedProp]) => {
+    if (!newNews) return
+    isLiked.value = typeof likedProp === 'boolean'
+      ? likedProp
+      : localStorage.getItem(`news_liked_${newNews.id}`) === 'true'
+    isCollected.value = typeof collectedProp === 'boolean'
+      ? collectedProp
+      : localStorage.getItem(`news_collected_${newNews.id}`) === 'true'
+  },
+  { immediate: true }
+)
 
 const close = () => {
   emit('update:visible', false)
@@ -174,12 +182,7 @@ const copyToClipboard = () => {
   })
 }
 
-const viewOriginal = () => {
-  if (props.news.url && props.news.url !== '#') {
-    window.open(props.news.url, '_blank')
-  }
-}
-
+// 已移除「查看原文」：外源站点常无法访问，保留按钮会打开空白页
 const handleImageError = (e) => {
   e.target.src = '/images/topic1.png'
 }

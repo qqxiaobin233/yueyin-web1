@@ -35,12 +35,15 @@
 
       <div class="messages-scroll" ref="messagesScroll">
         <div class="messages-list">
-          <div 
-            v-for="(message) in messages" 
-            :key="message.id"
-            class="message-item"
-            :class="{ 'user-message': message.type === 'user', 'ip-message': message.type === 'ip' }"
-          >
+          <template v-for="(message, msgIdx) in messages" :key="message.id">
+            <!-- 微信式时间分界线：间隔超过 5 分钟（或跨天）时显示在一条消息上方 -->
+            <div v-if="showTimeDivider(msgIdx)" class="time-divider">
+              <span>{{ dividerLabel(msgIdx) }}</span>
+            </div>
+            <div
+              class="message-item"
+              :class="{ 'user-message': message.type === 'user', 'ip-message': message.type === 'ip' }"
+            >
             <!-- 新增/修改：重构消息行结构（头像与气泡分离），便于做尖角与头像精确对齐 -->
             <div v-if="message.type === 'user'" class="message-row message-row-user">
               <div class="message-bubble user-bubble-msg">
@@ -50,10 +53,9 @@
                   <span class="message-text" v-if="message.content && !message.isVoice && !message.isImage">
                     {{ message.content }}
                   </span>
-                  <span class="message-time">{{ message.time }}</span>
                 </div>
               </div>
-              <img class="user-avatar chat-avatar" src="/images/avatar.png" />
+              <img class="user-avatar chat-avatar" :src="chatUserAvatar" @error="onChatAvatarError" />
             </div>
 
             <div v-else class="message-row message-row-ip">
@@ -71,11 +73,11 @@
                     :class="{ 'md-text': true }"
                     v-html="renderIpContent(message)"
                   ></span>
-                  <span class="message-time" v-if="!message.isGenerating">{{ message.time }}</span>
                 </div>
               </div>
             </div>
-          </div>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -163,11 +165,72 @@ import { ref, onMounted, nextTick, computed, onBeforeUnmount } from 'vue'
 import { ChatAPI, UploadAPI, SpeechAPI } from '@/api'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
+import { storage } from '@/utils/storage'
 
 const { t, tm } = useI18n()
 
 const messagesScroll = ref(null)
 const messages = ref([])
+
+// ============ 微信式时间分界线 ============
+const DIVIDER_GAP = 5 * 60 * 1000
+
+// 解析消息时间戳：兼容 时间字符串 / ISO / 纯 HH:mm(:ss)
+const parseMsgTs = (m) => {
+  if (m?.ts) return m.ts
+  const raw = m?.timestamp ?? m?.time
+  if (raw == null || raw === '') return null
+  if (typeof raw === 'number') return raw
+  const s = String(raw).trim()
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) {
+    const [h, mi, se] = s.split(':').map(Number)
+    const d = new Date()
+    d.setHours(h, mi, se || 0, 0)
+    return d.getTime()
+  }
+  const d = new Date(s.replace(/-/g, '/').replace('T', ' '))
+  return Number.isNaN(d.getTime()) ? null : d.getTime()
+}
+
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+const sameDay = (a, b) => startOfDay(new Date(a)) === startOfDay(new Date(b))
+const pad2 = (n) => String(n).padStart(2, '0')
+
+const showTimeDivider = (idx) => {
+  const cur = messages.value[idx]
+  if (!cur) return false
+  if (idx === 0) return true
+  const a = parseMsgTs(messages.value[idx - 1])
+  const b = parseMsgTs(cur)
+  if (a == null || b == null) return false
+  return b - a > DIVIDER_GAP || !sameDay(a, b)
+}
+
+const dividerLabel = (idx) => {
+  const ts = parseMsgTs(messages.value[idx])
+  if (ts == null) return ''
+  const d = new Date(ts)
+  const now = new Date()
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  const dayDiff = Math.round((startOfDay(now) - startOfDay(d)) / 86400000)
+  if (dayDiff <= 0) return hm
+  if (dayDiff === 1) return `昨天 ${hm}`
+  if (dayDiff < 7) {
+    const wk = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()]
+    return `${d.getMonth() + 1}月${d.getDate()}日 ${wk} ${hm}`
+  }
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${hm}`
+}
+
+// ============ 用户头像（与个人中心修改后的头像实时同步） ============
+const chatUserAvatar = ref('/images/avatar.png')
+const refreshChatAvatar = () => {
+  const info = storage.get('userInfo')
+  chatUserAvatar.value = info?.avatarUrl || '/images/avatar.png'
+}
+const onChatAvatarError = (e) => {
+  if (e?.target) e.target.src = '/images/avatar.png'
+}
 const inputText = ref('')
 const userId = ref('')
 const sessionId = ref('')
@@ -464,13 +527,15 @@ const sendTextMessage = async () => {
 
   const messageContent = inputText.value.trim() || (hasImage ? '请分析一下这张图片' : '')
   const isImageMessage = hasImage
+  const nowTs = Date.now()
   
   // 构建用户消息
   const userMessage = {
     id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
     type: 'user',
     content: messageContent,
-    time: new Date().toLocaleTimeString()
+    ts: nowTs,
+    time: new Date(nowTs).toLocaleTimeString()
   }
 
   let imageUrl = null
@@ -490,6 +555,7 @@ const sendTextMessage = async () => {
     rawContent: '',
     displayContent: '',
     hasFirstToken: false,
+    ts: Date.now(),
     time: new Date().toLocaleTimeString(),
     isGenerating: true
   }
@@ -623,6 +689,7 @@ const sendTextMessage = async () => {
       messages.value[finalIndex] = {
         ...messages.value[finalIndex],
         content: (finalReply || t('chat.noReply')),
+        ts: parseMsgTs({ timestamp: finalTime }) ?? Date.now(),
         time: finalTime,
         isGenerating: false
       }
@@ -840,10 +907,14 @@ const onPointerLeave = () => {
 onMounted(() => {
   initUser()
   loadHistory()
+  refreshChatAvatar()
+  // 新增/修改：个人中心修改头像后，聊天页头像实时同步
+  window.addEventListener('user-profile-updated', refreshChatAvatar)
 })
 
 onBeforeUnmount(() => {
   clearPendingImage()
+  window.removeEventListener('user-profile-updated', refreshChatAvatar)
 })
 </script>
 
@@ -965,17 +1036,69 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   padding: 0.24rem 0.24rem 0.12rem;
   min-height: 0;
+  /* 隐藏右侧滚动条，但保留滚动能力 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.messages-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .messages-list {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0;
+}
+
+/* 新增/修改：微信式时间分界线（居中胶囊标签） */
+.time-divider {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 12px;
+  animation: dividerIn 0.28s ease both;
+}
+
+.time-divider span {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #8b8b8b;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 999px;
+  letter-spacing: 0.2px;
+  user-select: none;
+}
+
+@keyframes dividerIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .message-item {
   display: flex;
-  margin-bottom: 0.2rem;
+  margin-bottom: 14px;
+  animation: msgIn 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes msgIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .user-message {
@@ -989,7 +1112,7 @@ onBeforeUnmount(() => {
 .message-bubble {
   display: flex;
   align-items: flex-end;
-  max-width: 68%;
+  max-width: 72%;
 }
 
 .user-bubble-msg {
@@ -1000,26 +1123,41 @@ onBeforeUnmount(() => {
   flex-direction: row;
 }
 
+/* 新增/修改：气泡美化（圆角、柔和阴影、悬停微动）；内边距加大避免文字贴边 */
 .user-content {
   background-color: #91e9c3;
-  color: #333;
-  padding: 0.2rem 0.3rem;
-  border-radius: 0.2rem;
-  border-top-right-radius: 0;
+  color: #1f2d28;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border-top-right-radius: 4px;
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(9, 96, 66, 0.1);
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.user-content:hover {
+  box-shadow: 0 4px 14px rgba(9, 96, 66, 0.16);
+  transform: translateY(-1px);
 }
 
 .ip-content {
   background-color: #fff;
   color: #333;
-  padding: 0.2rem 0.3rem;
-  border-radius: 0.2rem;
-  border-top-left-radius: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border-top-left-radius: 4px;
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.ip-content:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
 }
 
 /* 新增/修改：消息行布局（头像与气泡对齐尖角） */
@@ -1109,11 +1247,12 @@ onBeforeUnmount(() => {
 
 .md-ul {
   margin: 6px 0 10px;
-  padding-left: 18px;
+  padding-left: 22px;
 }
 
 .md-ul li {
   margin: 4px 0;
+  line-height: 1.6;
 }
 
 .typing-indicator {
@@ -1179,16 +1318,21 @@ onBeforeUnmount(() => {
 
 /* 新增/修改：旧头像尺寸定义移除，统一由 .chat-avatar 控制（用于尖角对齐） */
 
+/* 新增/修改：气泡内图片（px 单位，等比缩放不变形） */
 .message-image {
-  max-width: 4rem;
-  max-height: 4rem;
-  border-radius: 0.1rem;
-  margin-bottom: 0.1rem;
+  max-width: 220px;
+  max-height: 160px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  margin-bottom: 2px;
 }
 
 .message-audio {
-  width: 4rem;
-  margin-bottom: 0.1rem;
+  width: 320px;
+  max-width: 100%;
+  margin-bottom: 2px;
 }
 
 .input-bar {
@@ -1218,20 +1362,27 @@ onBeforeUnmount(() => {
   outline-offset: -6px;
 }
 
+/* 新增/修改：待发送图片预览（contain 完整显示缩略图，不再压扁/裁切） */
 .composer-preview {
   position: relative;
-  width: 84px;
-  height: 60px;
+  width: 96px;
+  height: 72px;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid #e5e5e5;
   background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .composer-preview-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
 }
 
 .composer-preview-remove {

@@ -2,9 +2,19 @@ import axios from 'axios'
 import { storage } from '@/utils/storage'
 import { i18n } from '@/i18n'
 
-// API 基础地址（可通过环境变量配置）
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||'https://api-yueyin.qqxiaobin.top' ||'http://8.138.10.215:8081'
-// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+// API 基础地址
+// - 本地开发默认：空字符串 → 请求走 /api → Vite 代理到 http://localhost:8080
+// - 连远程：npm run dev:remote，或设置 VITE_API_BASE_URL=https://api-yueyin.qqxiaobin.top
+// - 生产构建默认：https://api-yueyin.qqxiaobin.top
+const resolveApiBaseUrl = () => {
+  const raw = import.meta.env.VITE_API_BASE_URL
+  if (raw != null && String(raw).trim() !== '') {
+    return String(raw).trim().replace(/\/+$/, '')
+  }
+  return import.meta.env.DEV ? '' : 'https://api-yueyin.qqxiaobin.top'
+}
+const API_BASE_URL = resolveApiBaseUrl()
+console.log(`[API配置] baseURL=${API_BASE_URL || '(relative /api → Vite proxy)'}`)
 
 // 创建 axios 实例
 const api = axios.create({
@@ -53,11 +63,92 @@ api.interceptors.response.use(
     return data
   },
   error => {
+    // 401 保持原始 error 透传给下方的"自动续期"拦截器处理（需要 error.response 判断）
+    if (error?.response?.status === 401 || error?.response?.data?.code === 401) {
+      return Promise.reject(error)
+    }
     console.error('API Error:', error)
     const message = error.response?.data?.message || error.message || '网络请求失败'
     return Promise.reject(new Error(message))
   }
 )
+
+// ==================== 401 自动刷新令牌 ====================
+// 访问令牌 2 小时过期。过期后：
+// 1. 有 refreshToken → 静默调用 /api/auth/refresh 换新 token 并重放原请求；
+// 2. 无 refreshToken 或刷新失败 → 清除过期登录态，匿名重放一次
+//    （公开读接口如地区详情可匿名访问，避免"进入网站一片空白，需退出重登"的问题）。
+let refreshingPromise = null
+
+const clearAuthStorage = () => {
+  storage.remove('token')
+  storage.remove('refreshToken')
+  storage.remove('userInfo')
+  try {
+    localStorage.removeItem('yueyin_user_id')
+  } catch (e) { /* ignore */ }
+}
+
+// 用 refreshToken 换新 accessToken（走原生 axios，避免被本实例拦截器递归处理）
+const doRefresh = async () => {
+  const refreshToken = storage.get('refreshToken')
+  if (!refreshToken) return null
+  // 单飞：并发多个 401 时只发起一次刷新
+  if (!refreshingPromise) {
+    refreshingPromise = axios
+      .post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken }, { timeout: 15000 })
+      .then(resp => {
+        const body = resp?.data
+        const vo = body && body.code === 200 ? body.data : null
+        if (!vo || !vo.token) return null
+        storage.set('token', vo.token)
+        if (vo.refreshToken) storage.set('refreshToken', vo.refreshToken)
+        return vo.token
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshingPromise = null
+      })
+  }
+  return refreshingPromise
+}
+
+const isUnauthorized = error =>
+  error?.response?.status === 401 || error?.response?.data?.code === 401
+
+api.interceptors.response.use(undefined, async error => {
+  const config = error?.config
+  if (!config || config._retried401 || String(config.url || '').includes('/api/auth/refresh')) {
+    throw new Error(error?.response?.data?.message || error.message || '请求失败')
+  }
+  if (!isUnauthorized(error)) throw error
+
+  // 尝试用 refreshToken 静默续期
+  const newToken = await doRefresh()
+  if (newToken) {
+    config._retried401 = true
+    config.headers = { ...(config.headers || {}), Authorization: `Bearer ${newToken}` }
+    return api.request(config)
+  }
+
+  // 刷新失败：说明登录态彻底失效，清掉过期 token 后匿名重放一次。
+  // 公开读接口（地区详情/新闻/资讯等）可匿名访问，可直接成功；
+  // 需要登录的接口会再次 401 并正常报错，由页面提示。
+  if (storage.get('token')) {
+    clearAuthStorage()
+    config._retried401 = true
+    const headers = { ...(config.headers || {}) }
+    delete headers.Authorization
+    config.headers = headers
+    try {
+      return await api.request(config)
+    } catch (e) {
+      window.dispatchEvent(new CustomEvent('auth-expired'))
+      throw new Error(e?.response?.data?.message || '登录已过期，请重新登录')
+    }
+  }
+  throw new Error(error?.response?.data?.message || error.message || '登录已过期，请重新登录')
+})
 
 // 通用请求封装
 const request = (path, method = 'GET', data = {}, options = {}) => {
@@ -108,6 +199,19 @@ export const RegionAPI = {
 
   async guide(regionName) {
     return request(`/api/regions/${encodeURIComponent(regionName)}/guide`)
+  }
+}
+
+// 热门景点-导游服务（后端可配置，管理后台可编辑）
+export const AttractionAPI = {
+  async getGuidesByCity(city) {
+    try {
+      const response = await request(`/api/attractions/guides`, 'GET', city ? { city } : {})
+      return response || []
+    } catch (error) {
+      console.error('获取导游服务失败:', error)
+      return []
+    }
   }
 }
 
@@ -283,7 +387,7 @@ export const ImageAPI = {
 
     // 返回本地静态资源路径（请将图片放在 public/images/ 目录下）
     return {
-      mapBg: '/images/region-explore-bg.png', // 横版地图背景图
+      mapBg: '/images/region-explore-bg.jpg', // 横版地图背景图（与管理后台「粤地探索/网站封面」一致）
       ipCharacter: '/images/ip-character.png', // IP角色图片
       regions: [] // 地区数据在 RegionExplore.vue 中直接定义
     }
@@ -499,6 +603,125 @@ export const MessageAPI = {
 
   async getCollectedMessages(params) {
     return request('/api/messages/collected', 'GET', params)
+  }
+}
+
+// 个人中心：浏览量 / 点赞收藏 / 景点预约
+export const PersonalAPI = {
+  // 当前登录用户ID（优先 userInfo.id，其次 yueyin_user_id）
+  getUserId() {
+    try {
+      const info = storage.get('userInfo')
+      const raw = info?.id ?? localStorage.getItem('yueyin_user_id')
+      return raw != null && String(raw) !== '' ? String(raw) : ''
+    } catch (e) {
+      return ''
+    }
+  },
+
+  // 文章浏览量 +1，返回自增后的值（失败返回 null，由页面走本地兜底）
+  async viewArticle(url) {
+    if (!url) return null
+    try {
+      const res = await api.post('/api/rss-articles/view', null, { params: { url } })
+      const n = typeof res === 'number' ? res : Number(res?.views ?? res)
+      return Number.isFinite(n) ? n : null
+    } catch (e) {
+      console.error('浏览量自增失败:', e)
+      return null
+    }
+  },
+
+  // 切换点赞 / 收藏：{ userId, targetType, targetId, action, 快照字段 }
+  async toggleInteraction(payload) {
+    return api.post('/api/user-interaction/toggle', {
+      userId: PersonalAPI.getUserId(),
+      targetType: payload.targetType || 'article',
+      ...payload
+    })
+  },
+
+  // 批量查询当前用户点赞/收藏状态
+  async getInteractionStates(targetType, ids) {
+    const list = (ids || []).filter(Boolean)
+    if (!list.length) return {}
+    try {
+      const res = await api.get('/api/user-interaction/states', {
+        params: { targetType: targetType || 'article', ids: [...new Set(list)].join(',') }
+      })
+      return res || {}
+    } catch (e) {
+      console.error('查询点赞收藏状态失败:', e)
+      return {}
+    }
+  },
+
+  // 我的点赞 / 收藏列表（action: like | collect，空表示全部）
+  async listInteractions(action) {
+    try {
+      const res = await api.get('/api/user-interaction/list', {
+        params: { targetType: 'article', action: action || undefined }
+      })
+      return res || []
+    } catch (e) {
+      console.error('获取点赞收藏列表失败:', e)
+      return []
+    }
+  },
+
+  async interactionSummary() {
+    try {
+      const res = await api.get('/api/user-interaction/summary')
+      return res || {}
+    } catch (e) {
+      return {}
+    }
+  },
+
+  // 景点预约
+  async createBooking(payload) {
+    return api.post('/api/bookings', {
+      userId: PersonalAPI.getUserId(),
+      peopleCount: 1,
+      ...payload
+    })
+  },
+
+  async listBookings(status) {
+    try {
+      const res = await api.get('/api/bookings/list', { params: status ? { status } : {} })
+      return res || []
+    } catch (e) {
+      console.error('获取预约列表失败:', e)
+      return []
+    }
+  },
+
+  async cancelBooking(id) {
+    return api.post(`/api/bookings/${id}/cancel`)
+  },
+
+  // 个人资料（网站个人中心）
+  async getProfile() {
+    try {
+      return await api.get('/api/user-profile')
+    } catch (e) {
+      return null
+    }
+  },
+
+  async updateProfile(payload) {
+    return api.put('/api/user-profile', {
+      userId: PersonalAPI.getUserId(),
+      ...payload
+    })
+  },
+
+  async uploadAvatar(file) {
+    const res = await uploadFile('/api/upload/image', file, 'image', {
+      userId: PersonalAPI.getUserId() || 'web-user'
+    })
+    return res?.imageUrl || ''
   }
 }
 

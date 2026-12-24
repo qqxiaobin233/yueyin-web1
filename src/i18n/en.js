@@ -81,7 +81,8 @@ export default {
     chat: 'Chat',
     pronunciation: 'Pronunciation',
     cantoneseLearning: 'Learn',
-    profile: 'Profile'
+    profile: 'Profile',
+    personalCenter: 'Personal Center'
   },
   vip: {
     title: 'VIP',
@@ -333,7 +334,38 @@ export default {
     priceUnit: '/order',
     maxPeopleLabel: 'Max',
     peopleUnit: 'people',
+    scoreUnit: 'pts',
     book: 'Book',
+    viewDetail: 'Details',
+
+    booking: {
+      title: 'Book a guide service',
+      close: 'Close',
+      myBookings: 'My bookings',
+      date: 'Date',
+      slot: 'Time slot',
+      slotAm: 'Morning 08:00-12:00',
+      slotPm: 'Afternoon 12:00-18:00',
+      slotAllDay: 'All day 09:00-18:00',
+      people: 'Guests',
+      peopleTip: 'Up to {max} guests',
+      name: 'Contact',
+      namePlaceholder: 'Contact name',
+      phone: 'Phone',
+      phonePlaceholder: '11-digit mobile number',
+      remark: 'Remark',
+      remarkPlaceholder: 'Special requests (optional)',
+      estTotal: 'Estimated cost',
+      submit: 'Submit booking',
+      submitting: 'Submitting…',
+      cancel: 'Cancel',
+      success: 'Booked! See "Personal Center - My Bookings"',
+      fail: 'Booking failed, please try again',
+      serviceMissing: 'Booking service is unavailable (backend may need a restart), please try again later',
+      errDate: 'Please choose a date',
+      errPastDate: 'Date cannot be earlier than today',
+      errPhone: 'Please enter a valid 11-digit mobile number'
+    },
 
     guideService: {
       title1: '{city} Classic 1-day city tour',
@@ -390,6 +422,19 @@ export default {
     customPlanSubtitle: 'Answer a few questions and we will generate 2-3 itinerary plans for you.',
     stepTitle: 'Question {step} / {total}',
     stepSub: 'Complete the form and click Next to continue',
+    stepNav: {
+      s1: 'When',
+      s2: 'Style',
+      s3: 'Interests',
+      s4: 'Preferences'
+    },
+    summary: {
+      time: 'When',
+      type: 'Style',
+      interest: 'Interests',
+      monthUnit: 'Mon',
+      dayUnit: 'days'
+    },
     back: 'Back',
     next: 'Next',
     generating: 'Generating...',
@@ -591,6 +636,102 @@ export default {
       chooseAtLeastOneTag: 'Please select at least one interest tag.'
     }
   },
+  personal: {
+    title: 'Personal Center',
+    subtitle: 'Manage your likes, favorites and attraction bookings',
+    hello: 'Hi, {name}',
+    guest: 'Traveler',
+    tabs: {
+      likes: 'Likes',
+      collects: 'Favorites',
+      bookings: 'My Bookings',
+      settings: 'Settings'
+    },
+    stats: {
+      likes: 'Article likes',
+      collects: 'Saved articles',
+      bookings: 'Bookings'
+    },
+    loading: 'Loading…',
+    goNews: 'Browse travel guides',
+    goAttractions: 'Book attractions',
+    editProfile: 'Edit Profile',
+    avatarLabel: 'Avatar',
+    changeAvatar: 'Change',
+    nicknameLabel: 'Nickname',
+    nicknamePlaceholder: 'Enter a nickname',
+    saving: 'Saving…',
+    saveProfile: 'Save',
+    profileSaved: 'Profile updated',
+    profileSaveFailed: 'Save failed, please try again',
+    avatarTooLarge: 'Avatar must be under 5MB',
+    uploadFailed: 'Avatar upload failed, please try again',
+    openArticle: 'Read article',
+    emptyLikes: 'You have not liked any article yet',
+    emptyCollects: 'You have not saved any article yet',
+    emptyBookings: 'You have no attraction booking yet',
+    emptyBookingsActive: 'No active bookings right now',
+    emptyBookingsCompleted: 'No completed bookings',
+    emptyBookingsCanceled: 'No cancelled bookings',
+    bookingFilter: {
+      all: 'All',
+      active: 'Active'
+    },
+    cancel: 'Cancel booking',
+    cancelConfirm: 'Cancel this booking?',
+    cancelSuccess: 'Booking cancelled',
+    cancelFailed: 'Failed to cancel, please try again',
+    fields: {
+      bookingNo: 'Booking No.',
+      date: 'Date',
+      slot: 'Time slot',
+      people: 'Guests',
+      peopleUnit: 'ppl',
+      contact: 'Contact',
+      phone: 'Phone',
+      total: 'Estimated cost',
+      remark: 'Remark',
+      createdAt: 'Booked at',
+      source: 'Source',
+      city: 'City'
+    },
+    slot: {
+      am: 'Morning',
+      pm: 'Afternoon',
+      allday: 'All day'
+    },
+    status: {
+      pending: 'Pending',
+      confirmed: 'Confirmed',
+      canceled: 'Cancelled',
+      completed: 'Completed'
+    },
+    settings: {
+      account: 'Account & Security',
+      accountDesc: 'Username, email and password',
+      notifications: 'Notifications',
+      notificationsDesc: 'Trip reminders and campaign alerts',
+      privacy: 'Privacy Policy',
+      privacyDesc: 'How we collect and use your data',
+      agreement: 'Terms of Service',
+      agreementDesc: 'Rules you agree to when using the app',
+      language: 'Language',
+      languageDesc: '简体中文 / English',
+      cache: 'Clear cache',
+      cacheDesc: 'Remove local temporary data (keeps you signed in)',
+      cacheCleared: 'Local cache cleared',
+      about: 'About Yueyin',
+      aboutDesc: 'Cantonese culture and travel assistant for the Greater Bay Area',
+      version: 'Version',
+      logout: 'Log out',
+      logoutConfirm: 'Log out now?',
+      dialogTitle: 'Notice',
+      dialogOk: 'Confirm',
+      dialogCancel: 'Cancel',
+      contentBody: 'This is the content of "{type}". You can read the full text here to learn how we use your data, your rights, and how to contact us.',
+      demoNote: 'Sample text for demonstration only — replace it with your official wording.'
+    }
+  },
   learning: {
     levelStage: 'Stage {stage}, Part {part}',
     start: 'Start',
@@ -670,6 +811,12 @@ export default {
     ipAlt: 'Cartoon girl',
     features: 'Highlights',
     goods: 'Local goods',
+    heroSubtitle: 'A Cantonese culture journey starts here',
+    chipDialect: 'Cantonese',
+    chipFood: 'Local food',
+    chipCulture: 'Lingnan culture',
+    panelFooter: 'YUEYIN · Lingnan Culture Gallery',
+    emptyGoods: 'Nothing here yet — try another category',
     categories: {
       souvenir: 'Souvenirs',
       craft: 'Handicrafts',

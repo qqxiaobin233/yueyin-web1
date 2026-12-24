@@ -82,7 +82,8 @@ export default {
     chat: '粤趣对话',
     pronunciation: '粤音测试',
     cantoneseLearning: '粤趣学习',
-    profile: '个人信息'
+    profile: '个人信息',
+    personalCenter: '个人中心'
   },
   vip: {
     title: '会员',
@@ -334,7 +335,38 @@ export default {
     priceUnit: '/单',
     maxPeopleLabel: '可同行',
     peopleUnit: '人',
+    scoreUnit: '分',
     book: '预约',
+    viewDetail: '查看详情',
+
+    booking: {
+      title: '预约导游服务',
+      close: '关闭',
+      myBookings: '查看我的预约',
+      date: '预约日期',
+      slot: '出发时段',
+      slotAm: '上午 08:00-12:00',
+      slotPm: '下午 12:00-18:00',
+      slotAllDay: '全天 09:00-18:00',
+      people: '出行人数',
+      peopleTip: '最多 {max} 人',
+      name: '联系人',
+      namePlaceholder: '请输入联系人姓名',
+      phone: '联系电话',
+      phonePlaceholder: '请输入 11 位手机号',
+      remark: '备注',
+      remarkPlaceholder: '如有特殊需求请在此说明（选填）',
+      estTotal: '预估费用',
+      submit: '提交预约',
+      submitting: '提交中…',
+      cancel: '取消',
+      success: '预约成功，可在「个人中心 - 我的预约」中查看',
+      fail: '预约提交失败，请稍后再试',
+      serviceMissing: '预约服务暂时不可用（后端可能未重启到最新版本），请稍后再试',
+      errDate: '请选择预约日期',
+      errPastDate: '预约日期不能早于今天',
+      errPhone: '请输入正确的 11 位手机号'
+    },
 
     guideService: {
       title1: '{city} 经典城市一日导览',
@@ -391,6 +423,19 @@ export default {
     customPlanSubtitle: '回答几个问题，我们将为你生成 2-3 个行程方案',
     stepTitle: '问题 {step} / {total}',
     stepSub: '填写完成后点击“下一个”继续',
+    stepNav: {
+      s1: '出行时间',
+      s2: '旅行类型',
+      s3: '兴趣选择',
+      s4: '偏好设置'
+    },
+    summary: {
+      time: '时间',
+      type: '类型',
+      interest: '兴趣',
+      monthUnit: '月',
+      dayUnit: '天'
+    },
     back: '返回',
     next: '下一个',
     generating: '生成中...',
@@ -592,6 +637,102 @@ export default {
       chooseAtLeastOneTag: '请至少选择 1 个兴趣标签。'
     }
   },
+  personal: {
+    title: '个人中心',
+    subtitle: '统一管理你的点赞、收藏与景点预约',
+    hello: '你好，{name}',
+    guest: '旅行者',
+    tabs: {
+      likes: '点赞',
+      collects: '收藏',
+      bookings: '我的预约',
+      settings: '设置'
+    },
+    stats: {
+      likes: '文章点赞',
+      collects: '文章收藏',
+      bookings: '景点预约'
+    },
+    loading: '加载中…',
+    goNews: '去旅游攻略看看',
+    goAttractions: '去热门景点预约',
+    editProfile: '编辑资料',
+    avatarLabel: '头像',
+    changeAvatar: '更换头像',
+    nicknameLabel: '昵称',
+    nicknamePlaceholder: '请输入昵称',
+    saving: '保存中…',
+    saveProfile: '保存',
+    profileSaved: '个人资料已更新',
+    profileSaveFailed: '保存失败，请稍后再试',
+    avatarTooLarge: '头像图片不能超过 5MB',
+    uploadFailed: '头像上传失败，请稍后再试',
+    openArticle: '查看文章',
+    emptyLikes: '你还没有点赞任何文章',
+    emptyCollects: '你还没有收藏任何文章',
+    emptyBookings: '你还没有任何景点预约',
+    emptyBookingsActive: '当前没有进行中的预约',
+    emptyBookingsCompleted: '暂无已完成的预约',
+    emptyBookingsCanceled: '暂无已取消的预约',
+    bookingFilter: {
+      all: '全部',
+      active: '进行中'
+    },
+    cancel: '取消预约',
+    cancelConfirm: '确定要取消这条预约吗？',
+    cancelSuccess: '预约已取消',
+    cancelFailed: '预约取消失败，请稍后再试',
+    fields: {
+      bookingNo: '预约单号',
+      date: '预约日期',
+      slot: '时段',
+      people: '出行人数',
+      peopleUnit: '人',
+      contact: '联系人',
+      phone: '联系电话',
+      total: '预估费用',
+      remark: '备注',
+      createdAt: '下单时间',
+      source: '来源',
+      city: '城市'
+    },
+    slot: {
+      am: '上午',
+      pm: '下午',
+      allday: '全天'
+    },
+    status: {
+      pending: '待确认',
+      confirmed: '已确认',
+      canceled: '已取消',
+      completed: '已完成'
+    },
+    settings: {
+      account: '账号与安全',
+      accountDesc: '用户名、邮箱与登录密码',
+      notifications: '消息通知',
+      notificationsDesc: '接收行程提醒与活动通知',
+      privacy: '隐私政策',
+      privacyDesc: '了解我们如何收集与使用你的数据',
+      agreement: '用户协议',
+      agreementDesc: '使用服务前需遵守的条款说明',
+      language: '语言切换',
+      languageDesc: '简体中文 / English',
+      cache: '清除缓存',
+      cacheDesc: '清理本地临时数据（不会退出登录）',
+      cacheCleared: '本地缓存已清除',
+      about: '关于粤音',
+      aboutDesc: '粤港澳大湾区语言文化与旅游助手',
+      version: '版本号',
+      logout: '退出登录',
+      logoutConfirm: '确定要退出登录吗？',
+      dialogTitle: '温馨提示',
+      dialogOk: '确定',
+      dialogCancel: '取消',
+      contentBody: '这里是《{type}》的说明内容。你可以在此查看完整的条款文本，了解我们使用你的数据的方式、你的权利以及如何联系我们。',
+      demoNote: '该示例条款仅用于演示，正式文本请由运营同学替换为真实内容。'
+    }
+  },
   learning: {
     levelStage: '第{stage}阶段, 第{part}部分',
     start: '开始',
@@ -671,6 +812,12 @@ export default {
     ipAlt: '国风卡通女孩',
     features: '地区特色',
     goods: '周边好物',
+    heroSubtitle: '粤语文化之旅 · 从这里出发',
+    chipDialect: '粤语方言',
+    chipFood: '地道美食',
+    chipCulture: '岭南文化',
+    panelFooter: 'YUEYIN · 岭南文化数字馆',
+    emptyGoods: '该分类暂无内容，看看其他分类吧',
     categories: {
       souvenir: '特色手信',
       craft: '工艺小物',

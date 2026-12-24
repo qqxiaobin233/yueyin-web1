@@ -59,7 +59,10 @@
                 <div class="meta-item"><span class="meta-label">{{ t('attractions.priceLabel') }}</span> ¥{{ g.price }}{{ t('attractions.priceUnit') }}</div>
                 <div class="meta-item"><span class="meta-label">{{ t('attractions.maxPeopleLabel') }}</span> {{ g.maxPeople }} {{ t('attractions.peopleUnit') }}</div>
               </div>
-              <button class="primary-btn" type="button" @click="openGuideDetail(g)">{{ t('attractions.book') }}</button>
+              <div class="card-actions">
+                <button class="ghost-btn sm" type="button" @click="openGuideDetail(g)">{{ t('attractions.viewDetail') }}</button>
+                <button class="primary-btn sm" type="button" @click="openBooking(g)">{{ t('attractions.book') }}</button>
+              </div>
             </div>
           </div>
         </div>
@@ -74,7 +77,6 @@
 
         <div class="step-actions">
           <button class="ghost-btn" type="button" @click="backToPlan">{{ t('attractions.backEdit') }}</button>
-          <button class="primary-btn" type="button" @click="goHome">{{ t('attractions.backHome') }}</button>
         </div>
 
         <div v-if="isGenerating" class="loading">
@@ -85,64 +87,7 @@
         <div v-else class="result-wrap">
           <div class="result-title">{{ t('attractions.generated') }}</div>
 
-          <div v-if="!isVipActive" class="vip-lock">
-            <div class="vip-plans">
-              <div class="vip-plan" :class="{ selected: vipSelectedPlan === 'monthly' }" role="button" tabindex="0" @click="vipSelectedPlan = 'monthly'" @keydown.enter.prevent="vipSelectedPlan = 'monthly'">
-                <div class="vip-plan-top">
-                  <div class="vip-plan-price">￥15<span class="vip-plan-unit">{{ t('attractions.vip.month') }}</span></div>
-                </div>
-                <div class="vip-benefits">
-                  <div class="vip-benefit">{{ t('vip.benefits.chatUnlimited') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.tests') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.report') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.noAds') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.customTrip') }}</div>
-                </div>
-              </div>
-
-              <div class="vip-plan recommend" :class="{ selected: vipSelectedPlan === 'quarterly' }" role="button" tabindex="0" @click="vipSelectedPlan = 'quarterly'" @keydown.enter.prevent="vipSelectedPlan = 'quarterly'">
-                <div class="vip-plan-top">
-                  <div class="vip-plan-price">￥39<span class="vip-plan-unit">{{ t('attractions.vip.quarter') }}</span></div>
-                  <div class="vip-badges">
-                    <span class="vip-badge discount">{{ t('attractions.vip.discount87') }}</span>
-                    <span class="vip-badge recommend">{{ t('attractions.vip.recommend') }}</span>
-                  </div>
-                </div>
-                <div class="vip-plan-origin">{{ t('attractions.vip.origin45') }}</div>
-                <div class="vip-benefits">
-                  <div class="vip-benefit">{{ t('vip.benefits.chatUnlimited') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.tests') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.report') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.noAds') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.ip') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.customTrip') }}</div>
-                </div>
-              </div>
-
-              <div class="vip-plan" :class="{ selected: vipSelectedPlan === 'yearly' }" role="button" tabindex="0" @click="vipSelectedPlan = 'yearly'" @keydown.enter.prevent="vipSelectedPlan = 'yearly'">
-                <div class="vip-plan-top">
-                  <div class="vip-plan-price">￥128<span class="vip-plan-unit">{{ t('attractions.vip.year') }}</span></div>
-                  <div class="vip-badges">
-                    <span class="vip-badge discount">{{ t('attractions.vip.discount71') }}</span>
-                  </div>
-                </div>
-                <div class="vip-plan-origin">{{ t('attractions.vip.origin180') }}</div>
-                <div class="vip-benefits">
-                  <div class="vip-benefit">{{ t('vip.benefits.chatUnlimited') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.tests') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.report') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.noAds') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.ip') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.guide') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.community') }}</div>
-                  <div class="vip-benefit">{{ t('vip.benefits.customTrip') }}</div>
-                </div>
-              </div>
-            </div>
-            <button class="primary-btn big" type="button" @click="goVip">{{ t('attractions.vip.unlock') }}</button>
-          </div>
-
-          <div v-else class="plan-list">
+          <div class="plan-list">
             <div v-for="(p, idx) in itineraryPlans" :key="idx" class="plan-card">
               <div class="plan-card-title">{{ t('attractions.planCardTitle', { index: idx + 1 }) }}：{{ p.title || `${p.start} → ${p.end}` }}</div>
               <div class="plan-card-body">
@@ -185,184 +130,215 @@
 
     <!-- 个性化定制行程页面 -->
     <section v-else-if="currentView === 'plan'" class="section">
-      <div class="plan-wrap">
-        <div class="plan-title">{{ t('attractions.customPlanTitle', { city: displayCity(selectedCity) }) }}</div>
-        <div class="plan-subtitle">{{ t('attractions.customPlanSubtitle') }}</div>
+      <div class="plan-shell">
+        <!-- Hero：城市封面 + 标题 -->
+        <div class="plan-hero">
+          <img class="plan-hero-img" :src="getCitySceneryImg(selectedCity)" alt="" />
+          <div class="plan-hero-mask"></div>
+          <div class="plan-hero-content">
+            <div class="plan-hero-badge">🎯 {{ t('attractions.customPlanTitle', { city: displayCity(selectedCity) }) }}</div>
+            <div class="plan-hero-sub">{{ t('attractions.customPlanSubtitle') }}</div>
+            <div v-if="planSummary.length" class="plan-hero-chips">
+              <span v-for="(s, i) in planSummary" :key="i" class="plan-chip">
+                <span class="plan-chip-k">{{ s.k }}</span>{{ s.v }}
+              </span>
+            </div>
+          </div>
+        </div>
 
         <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
 
-        <div class="step-head">
-          <div class="step-title">{{ t('attractions.stepTitle', { step: planStep, total: planTotalSteps }) }}</div>
-          <div class="step-sub">{{ t('attractions.stepSub') }}</div>
-        </div>
-
-        <!-- Step 1：出行时间（具体日期 vs 月份+天数 二选一） -->
-        <div v-if="planStep === 1" class="qa-block">
-          <div class="qa-title">{{ t('attractions.step1.title') }}</div>
-
-          <div v-if="timeAnswerMode !== 'month'" class="qa-content">
-            <div class="field-row">
-              <div class="field">
-                <div class="field-label">{{ t('attractions.step1.startDate') }}</div>
-                <input v-model="dateRange.start" class="input" type="date" :min="todayStr" @change="onDateRangeChanged" />
+        <div class="plan-body">
+          <!-- 左侧步骤轨 -->
+          <aside class="plan-rail">
+            <template v-for="s in planTotalSteps" :key="s">
+              <div
+                class="rail-node"
+                :class="{ active: planStep === s, done: planStep > s, clickable: s < planStep }"
+                @click="goToStep(s)"
+              >
+                <div class="rail-dot">{{ planStep > s ? '✓' : s }}</div>
+                <div class="rail-label">{{ t(`attractions.stepNav.s${s}`) }}</div>
               </div>
-              <div class="field">
-                <div class="field-label">{{ t('attractions.step1.endDate') }}</div>
-                <input
-                  v-model="dateRange.end"
-                  class="input"
-                  type="date"
-                  :min="dateRangeEndMin"
-                  :max="dateRangeEndMax"
-                  @change="onDateRangeChanged"
-                />
+              <div v-if="s < planTotalSteps" class="rail-line" :class="{ filled: planStep > s }"></div>
+            </template>
+          </aside>
+
+          <!-- 右侧内容卡 -->
+          <div class="plan-main">
+            <div class="plan-progress-track">
+              <div class="plan-progress-fill" :style="{ width: `${((planStep - 1) / (planTotalSteps - 1)) * 100}%` }"></div>
+            </div>
+
+            <!-- Step 1：出行时间（具体日期 vs 月份+天数 二选一） -->
+            <div v-if="planStep === 1" class="qa-block">
+              <div class="qa-title">{{ t('attractions.step1.title') }}</div>
+
+              <div v-if="timeAnswerMode !== 'month'" class="qa-content">
+                <div class="field-row">
+                  <div class="field">
+                    <div class="field-label">{{ t('attractions.step1.startDate') }}</div>
+                    <input v-model="dateRange.start" class="input" type="date" :min="todayStr" @change="onDateRangeChanged" />
+                  </div>
+                  <div class="field">
+                    <div class="field-label">{{ t('attractions.step1.endDate') }}</div>
+                    <input
+                      v-model="dateRange.end"
+                      class="input"
+                      type="date"
+                      :min="dateRangeEndMin"
+                      :max="dateRangeEndMax"
+                      @change="onDateRangeChanged"
+                    />
+                  </div>
+                </div>
+                <button class="link-btn" type="button" @click="switchToMonthMode">{{ t('attractions.step1.unknownDate') }}</button>
+              </div>
+
+              <div v-else class="qa-content">
+                <div class="field-stack">
+                  <div class="field">
+                    <div class="field-label">{{ t('attractions.step1.month') }}</div>
+                    <select v-model.number="monthPlan.month" class="input" :aria-label="t('attractions.step1.monthAria')">
+                      <option v-for="m in 12" :key="m" :value="m">{{ t('attractions.step1.monthOption', { m }) }}</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <div class="field-label">{{ t('attractions.step1.days') }}</div>
+                    <div class="stepper">
+                      <button class="stepper-btn" type="button" @click="decDays">-</button>
+                      <input v-model.number="monthPlan.days" class="stepper-input" type="number" min="0" inputmode="numeric" @change="normalizeDays" />
+                      <button class="stepper-btn" type="button" @click="incDays">+</button>
+                    </div>
+                  </div>
+                </div>
+                <button class="ghost-btn" type="button" @click="switchToDateMode">{{ t('attractions.step1.backToDate') }}</button>
               </div>
             </div>
-            <button class="link-btn" type="button" @click="switchToMonthMode">{{ t('attractions.step1.unknownDate') }}</button>
-          </div>
 
-          <div v-else class="qa-content">
-            <div class="field-stack">
-              <div class="field">
-                <div class="field-label">{{ t('attractions.step1.month') }}</div>
-                <select v-model.number="monthPlan.month" class="input" :aria-label="t('attractions.step1.monthAria')">
-                  <option v-for="m in 12" :key="m" :value="m">{{ t('attractions.step1.monthOption', { m }) }}</option>
-                </select>
+            <!-- Step 2：旅行类型 -->
+            <div v-else-if="planStep === 2" class="qa-block">
+              <div class="qa-title">{{ t('attractions.step2.title') }}</div>
+              <div class="travel-grid">
+                <button
+                  v-for="tKey in travelTypes"
+                  :key="tKey"
+                  class="travel-card"
+                  type="button"
+                  :class="{ active: travelType === tKey }"
+                  @click="travelType = tKey"
+                >
+                  <span class="travel-icon" aria-hidden="true" v-html="travelTypeIcons[tKey]"></span>
+                  <span class="travel-text">{{ t(`attractions.travelTypes.${tKey}`) }}</span>
+                  <span v-if="travelType === tKey" class="travel-check">✓</span>
+                </button>
               </div>
-              <div class="field">
-                <div class="field-label">{{ t('attractions.step1.days') }}</div>
-                <div class="stepper">
-                  <button class="stepper-btn" type="button" @click="decDays">-</button>
-                  <input v-model.number="monthPlan.days" class="stepper-input" type="number" min="0" inputmode="numeric" @change="normalizeDays" />
-                  <button class="stepper-btn" type="button" @click="incDays">+</button>
+              <div class="extra-yn">
+                <div class="yn-item">
+                  <div class="yn-label">{{ t('attractions.step2.withKids') }}</div>
+                  <div class="yn-options">
+                    <button class="yn-btn" type="button" :class="{ active: withKids === true }" @click="withKids = true">{{ t('attractions.yes') }}</button>
+                    <button class="yn-btn" type="button" :class="{ active: withKids === false }" @click="withKids = false">{{ t('attractions.no') }}</button>
+                  </div>
+                </div>
+                <div class="yn-item">
+                  <div class="yn-label">{{ t('attractions.step2.withPets') }}</div>
+                  <div class="yn-options">
+                    <button class="yn-btn" type="button" :class="{ active: withPets === true }" @click="withPets = true">{{ t('attractions.yes') }}</button>
+                    <button class="yn-btn" type="button" :class="{ active: withPets === false }" @click="withPets = false">{{ t('attractions.no') }}</button>
+                  </div>
                 </div>
               </div>
             </div>
-            <button class="ghost-btn" type="button" @click="switchToDateMode">{{ t('attractions.step1.backToDate') }}</button>
-          </div>
-        </div>
 
-        <!-- Step 2：旅行类型 -->
-        <div v-else-if="planStep === 2" class="qa-block">
-          <div class="qa-title">{{ t('attractions.step2.title') }}</div>
-          <div class="travel-grid">
-            <button
-              v-for="tKey in travelTypes"
-              :key="tKey"
-              class="travel-card"
-              type="button"
-              :class="{ active: travelType === tKey }"
-              @click="travelType = tKey"
-            >
-              <span class="travel-icon" aria-hidden="true" v-html="travelTypeIcons[tKey]"></span>
-              <span class="travel-text">{{ t(`attractions.travelTypes.${tKey}`) }}</span>
-              <span v-if="travelType === tKey" class="travel-check">✓</span>
-            </button>
-          </div>
-          <div class="extra-yn">
-            <div class="yn-item">
-              <div class="yn-label">{{ t('attractions.step2.withKids') }}</div>
-              <div class="yn-options">
-                <button class="yn-btn" type="button" :class="{ active: withKids === true }" @click="withKids = true">{{ t('attractions.yes') }}</button>
-                <button class="yn-btn" type="button" :class="{ active: withKids === false }" @click="withKids = false">{{ t('attractions.no') }}</button>
+            <div v-else-if="planStep === 3" class="qa-block">
+              <div class="qa-title">{{ t('attractions.step3.title') }}</div>
+              <div class="qa-desc">{{ t('attractions.step3.desc') }}</div>
+              <div class="tag-grid">
+                <button
+                  v-for="tagKey in interestTags"
+                  :key="tagKey"
+                  class="pill"
+                  type="button"
+                  :class="{ active: selectedTags.includes(tagKey) }"
+                  @click="toggleTag(tagKey)"
+                >
+                  {{ t(`attractions.interestTags.${tagKey}`) }}
+                </button>
+                <button class="pill other" type="button" @click="openCustomTag">{{ t('attractions.step3.other') }}</button>
+                <button
+                  v-for="tag in customTags"
+                  :key="`custom-${tag}`"
+                  class="pill"
+                  type="button"
+                  :class="{ active: selectedTags.includes(tag) }"
+                  @click="toggleTag(tag)"
+                >
+                  {{ tag }}
+                </button>
               </div>
             </div>
-            <div class="yn-item">
-              <div class="yn-label">{{ t('attractions.step2.withPets') }}</div>
-              <div class="yn-options">
-                <button class="yn-btn" type="button" :class="{ active: withPets === true }" @click="withPets = true">{{ t('attractions.yes') }}</button>
-                <button class="yn-btn" type="button" :class="{ active: withPets === false }" @click="withPets = false">{{ t('attractions.no') }}</button>
-              </div>
-            </div>
-          </div>
-        </div>
 
-        <div v-else-if="planStep === 3" class="qa-block">
-          <div class="qa-title">{{ t('attractions.step3.title') }}</div>
-          <div class="qa-desc">{{ t('attractions.step3.desc') }}</div>
-          <div class="tag-grid">
-            <button
-              v-for="tagKey in interestTags"
-              :key="tagKey"
-              class="pill"
-              type="button"
-              :class="{ active: selectedTags.includes(tagKey) }"
-              @click="toggleTag(tagKey)"
-            >
-              {{ t(`attractions.interestTags.${tagKey}`) }}
-            </button>
-            <button class="pill other" type="button" @click="openCustomTag">{{ t('attractions.step3.other') }}</button>
-            <button
-              v-for="tag in customTags"
-              :key="`custom-${tag}`"
-              class="pill"
-              type="button"
-              :class="{ active: selectedTags.includes(tag) }"
-              @click="toggleTag(tag)"
-            >
-              {{ tag }}
-            </button>
-          </div>
-        </div>
+            <!-- Step 4：偏好设置 + 生成 -->
+            <div v-else class="qa-block">
+              <div class="qa-title">{{ t('attractions.step4.title') }}</div>
+              <div class="pref-grid">
+                <div class="pref-item">
+                  <div class="pref-label">{{ t('attractions.step4.climate') }}</div>
+                  <div class="option-grid small">
+                    <button v-for="o in climateOptions" :key="o" class="option" type="button" :class="{ active: climatePref === o }" @click="climatePref = o">{{ t(`attractions.climate.${o}`) }}</button>
+                  </div>
+                </div>
+                <div class="pref-item">
+                  <div class="pref-label">{{ t('attractions.step4.food') }}</div>
+                  <div class="option-grid small">
+                    <button v-for="o in foodOptions" :key="o" class="option" type="button" :class="{ active: foodPref === o }" @click="foodPref = o">{{ t(`attractions.food.${o}`) }}</button>
+                  </div>
+                </div>
+                <div class="pref-item">
+                  <div class="pref-label">{{ t('attractions.step4.scenery') }}</div>
+                  <div class="option-grid small">
+                    <button v-for="o in sceneryOptions" :key="o" class="option" type="button" :class="{ active: sceneryPref === o }" @click="sceneryPref = o">{{ t(`attractions.scenery.${o}`) }}</button>
+                  </div>
+                </div>
+                <div class="pref-item">
+                  <div class="pref-label">{{ t('attractions.step4.activity') }}</div>
+                  <div class="option-grid small">
+                    <button v-for="o in activityOptions" :key="o" class="option" type="button" :class="{ active: activityPref === o }" @click="activityPref = o">{{ t(`attractions.activity.${o}`) }}</button>
+                  </div>
+                </div>
+                <div class="pref-item">
+                  <div class="pref-label">{{ t('attractions.step4.env') }}</div>
+                  <div class="option-grid small">
+                    <button v-for="o in envOptions" :key="o" class="option" type="button" :class="{ active: envPref === o }" @click="envPref = o">{{ t(`attractions.env.${o}`) }}</button>
+                  </div>
+                </div>
+              </div>
 
-        <!-- Step 4：偏好设置 + 生成 -->
-        <div v-else class="qa-block">
-          <div class="qa-title">{{ t('attractions.step4.title') }}</div>
-          <div class="pref-grid">
-            <div class="pref-item">
-              <div class="pref-label">{{ t('attractions.step4.climate') }}</div>
-              <div class="option-grid small">
-                <button v-for="o in climateOptions" :key="o" class="option" type="button" :class="{ active: climatePref === o }" @click="climatePref = o">{{ t(`attractions.climate.${o}`) }}</button>
-              </div>
+              <div v-if="selectedTags.length" class="small-note">{{ t('attractions.selectedInterests') }}：{{ selectedTagLabels.join('、') }}</div>
             </div>
-            <div class="pref-item">
-              <div class="pref-label">{{ t('attractions.step4.food') }}</div>
-              <div class="option-grid small">
-                <button v-for="o in foodOptions" :key="o" class="option" type="button" :class="{ active: foodPref === o }" @click="foodPref = o">{{ t(`attractions.food.${o}`) }}</button>
-              </div>
-            </div>
-            <div class="pref-item">
-              <div class="pref-label">{{ t('attractions.step4.scenery') }}</div>
-              <div class="option-grid small">
-                <button v-for="o in sceneryOptions" :key="o" class="option" type="button" :class="{ active: sceneryPref === o }" @click="sceneryPref = o">{{ t(`attractions.scenery.${o}`) }}</button>
-              </div>
-            </div>
-            <div class="pref-item">
-              <div class="pref-label">{{ t('attractions.step4.activity') }}</div>
-              <div class="option-grid small">
-                <button v-for="o in activityOptions" :key="o" class="option" type="button" :class="{ active: activityPref === o }" @click="activityPref = o">{{ t(`attractions.activity.${o}`) }}</button>
-              </div>
-            </div>
-            <div class="pref-item">
-              <div class="pref-label">{{ t('attractions.step4.env') }}</div>
-              <div class="option-grid small">
-                <button v-for="o in envOptions" :key="o" class="option" type="button" :class="{ active: envPref === o }" @click="envPref = o">{{ t(`attractions.env.${o}`) }}</button>
-              </div>
+
+            <div class="step-actions">
+              <button class="ghost-btn" type="button" :disabled="planStep === 1" @click="prevStep">{{ t('attractions.back') }}</button>
+              <button
+                v-if="planStep < planTotalSteps"
+                class="primary-btn big"
+                type="button"
+                @click="nextStep"
+              >
+                {{ t('attractions.next') }} →
+              </button>
+              <button
+                v-else
+                class="primary-btn big"
+                type="button"
+                :disabled="isGenerating"
+                @click="onGenerate"
+              >
+                {{ isGenerating ? t('attractions.generating') : `✨ ${t('attractions.generate')}` }}
+              </button>
             </div>
           </div>
-
-          <div v-if="selectedTags.length" class="small-note">{{ t('attractions.selectedInterests') }}：{{ selectedTagLabels.join('、') }}</div>
-        </div>
-
-        <div class="step-actions">
-          <button class="ghost-btn" type="button" :disabled="planStep === 1" @click="prevStep">{{ t('attractions.back') }}</button>
-          <button
-            v-if="planStep < planTotalSteps"
-            class="primary-btn"
-            type="button"
-            @click="nextStep"
-          >
-            {{ t('attractions.next') }}
-          </button>
-          <button
-            v-else
-            class="primary-btn"
-            type="button"
-            :disabled="isGenerating"
-            @click="onGenerate"
-          >
-            {{ isGenerating ? t('attractions.generating') : t('attractions.generate') }}
-          </button>
         </div>
       </div>
 
@@ -393,12 +369,24 @@
           </div>
         </div>
 
+        <div class="detail-book-bar">
+          <div class="book-bar-left">
+            <span class="book-bar-price">¥{{ activeGuide.price }}</span>
+            <span class="book-bar-unit">{{ t('attractions.priceUnit') }}</span>
+            <span class="book-bar-dot">·</span>
+            <span class="book-bar-score">{{ activeGuide.rating.toFixed(1) }} {{ t('attractions.scoreUnit') }}</span>
+            <span class="book-bar-dot">·</span>
+            <span class="book-bar-score">{{ t('attractions.maxPeopleLabel') }} {{ activeGuide.maxPeople }} {{ t('attractions.peopleUnit') }}</span>
+          </div>
+          <div class="book-bar-right">
+            <!-- 已移除「查看我的预约」按钮：跳转个人中心后无法返回当前景点，体验割裂 -->
+            <button class="primary-btn big" type="button" @click="openBooking(activeGuide)">{{ t('attractions.book') }}</button>
+          </div>
+        </div>
+
         <div class="detail-imgs">
           <div class="detail-img-left">
             <img class="detail-main" :src="getGuideDetailMainImg(selectedCity)" :alt="t('attractions.guide.mainAlt', { city: displayCity(selectedCity) })" loading="lazy" />
-            <button class="gallery-btn" type="button" @click="openGallery">
-              <img class="gallery-icon" :src="galleryIcon" alt="gallery" @error="onGalleryIconError" />
-            </button>
           </div>
           <div class="detail-img-right">
             <img
@@ -519,7 +507,10 @@
                   <div class="meta-item"><span class="meta-label">{{ t('attractions.priceLabel') }}</span> ¥{{ g.price }}{{ t('attractions.priceUnit') }}</div>
                   <div class="meta-item"><span class="meta-label">{{ t('attractions.maxPeopleLabel') }}</span> {{ g.maxPeople }} {{ t('attractions.peopleUnit') }}</div>
                 </div>
-                <button class="primary-btn" type="button" @click="openGuideDetail(g)">{{ t('attractions.book') }}</button>
+                <div class="card-actions">
+                <button class="ghost-btn sm" type="button" @click="openGuideDetail(g)">{{ t('attractions.viewDetail') }}</button>
+                <button class="primary-btn sm" type="button" @click="openBooking(g)">{{ t('attractions.book') }}</button>
+              </div>
               </div>
             </div>
           </div>
@@ -531,38 +522,93 @@
         <div class="placeholder-text">{{ t('attractions.placeholder.text') }}</div>
         <button class="primary-btn" type="button" @click="goHome">{{ t('attractions.backHome') }}</button>
       </div>
+    </section>
 
-      <!-- 图库预览层 -->
-      <div v-if="showGallery" class="modal-mask" @click.self="closeGallery">
-        <div class="gallery-modal">
-          <div class="gallery-head">
-            <div class="gallery-title">{{ t('attractions.gallery.title') }}</div>
-            <button class="ghost-btn" type="button" @click="closeGallery">{{ t('attractions.gallery.close') }}</button>
+    <!-- 景点预约弹窗 -->
+    <div v-if="bookingVisible" class="modal-mask" @click.self="closeBooking">
+      <div class="booking-modal">
+        <div class="booking-head">
+          <div class="booking-title">{{ t('attractions.booking.title') }}</div>
+          <button class="booking-close" type="button" @click="closeBooking" :aria-label="t('attractions.booking.close')">✕</button>
+        </div>
+
+        <div v-if="bookingGuide" class="booking-summary">
+          <img class="booking-cover" :src="getGuideServiceCoverImg(selectedCity, bookingGuide.coverIndex)" :alt="bookingGuide.title" />
+          <div class="booking-summary-main">
+            <div class="booking-name">{{ bookingGuide.title }}</div>
+            <div class="booking-meta">
+              {{ displayCity(selectedCity) }} · {{ bookingGuide.rating.toFixed(1) }} {{ t('attractions.scoreUnit') }} · {{ t('attractions.maxPeopleLabel') }} {{ bookingGuide.maxPeople }} {{ t('attractions.peopleUnit') }}
+            </div>
+          </div>
+        </div>
+
+        <div class="booking-form">
+          <div class="booking-field">
+            <div class="booking-label">{{ t('attractions.booking.date') }}</div>
+            <input v-model="bookingForm.date" class="booking-input" type="date" :min="todayStr" />
           </div>
 
-          <div v-if="galleryLoading" class="gallery-empty">{{ t('attractions.gallery.loading') }}</div>
-          <div v-else-if="!galleryImages.length" class="gallery-empty">{{ t('attractions.gallery.empty') }}</div>
-          <template v-else>
-            <div class="gallery-grid">
-              <img v-for="img in galleryPageImages" :key="img" class="gallery-img" :src="img" alt="gallery" loading="lazy" />
+          <div class="booking-field">
+            <div class="booking-label">{{ t('attractions.booking.slot') }}</div>
+            <select v-model="bookingForm.slot" class="booking-input">
+              <option v-for="s in slotOptions" :key="s.k" :value="s.k">{{ s.label }}</option>
+            </select>
+          </div>
+
+          <div class="booking-field">
+            <div class="booking-label">
+              {{ t('attractions.booking.people') }}
+              <span class="booking-label-tip">{{ t('attractions.booking.peopleTip', { max: bookingGuide?.maxPeople || 1 }) }}</span>
             </div>
-            <div class="gallery-actions">
-              <button class="ghost-btn" type="button" :disabled="galleryPage === 1" @click="prevGallery">{{ t('attractions.gallery.prev') }}</button>
-              <div class="gallery-page">{{ galleryPage }} / {{ galleryTotalPages }}</div>
-              <button class="ghost-btn" type="button" :disabled="galleryPage === galleryTotalPages" @click="nextGallery">{{ t('attractions.gallery.next') }}</button>
+            <div class="booking-stepper">
+              <button class="step-btn" type="button" @click="changePeople(-1)" :disabled="bookingForm.people <= 1">−</button>
+              <div class="step-value">{{ bookingForm.people }}</div>
+              <button class="step-btn" type="button" @click="changePeople(1)" :disabled="bookingForm.people >= (bookingGuide?.maxPeople || 1)">＋</button>
             </div>
-          </template>
+          </div>
+
+          <div class="booking-field">
+            <div class="booking-label">{{ t('attractions.booking.name') }}</div>
+            <input v-model="bookingForm.name" class="booking-input" type="text" :placeholder="t('attractions.booking.namePlaceholder')" />
+          </div>
+
+          <div class="booking-field">
+            <div class="booking-label">{{ t('attractions.booking.phone') }}</div>
+            <input v-model="bookingForm.phone" class="booking-input" type="tel" maxlength="11" :placeholder="t('attractions.booking.phonePlaceholder')" />
+          </div>
+
+          <div class="booking-field full">
+            <div class="booking-label">{{ t('attractions.booking.remark') }}</div>
+            <textarea v-model="bookingForm.remark" class="booking-input" rows="2" :placeholder="t('attractions.booking.remarkPlaceholder')"></textarea>
+          </div>
+        </div>
+
+        <div v-if="bookingError" class="booking-error">{{ bookingError }}</div>
+
+        <div class="booking-footer">
+          <div class="booking-total">
+            <span class="booking-total-label">{{ t('attractions.booking.estTotal') }}</span>
+            <span class="booking-total-num">¥{{ bookingEstimate }}</span>
+          </div>
+          <div class="booking-actions">
+            <button class="ghost-btn" type="button" @click="closeBooking">{{ t('attractions.booking.cancel') }}</button>
+            <button class="primary-btn big" type="button" :disabled="bookingSubmitting" @click="submitBooking">
+              {{ bookingSubmitting ? t('attractions.booking.submitting') : t('attractions.booking.submit') }}
+            </button>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
 import api from '@/api'
+import { AssetAPI, AttractionAPI, PersonalAPI, RegionAPI } from '@/api'
 import { storage } from '@/utils/storage'
 
 // 说明：
@@ -639,21 +685,70 @@ watch(
 )
 
 const mapIcon = ref('/images/map_icon.png')
-const galleryIcon = ref('/images/gallery_icon.png')
 
 const onMapIconError = () => {
   if (mapIcon.value !== '/images/map_icon.svg') mapIcon.value = '/images/map_icon.svg'
 }
 
-const onGalleryIconError = () => {
-  if (galleryIcon.value !== '/images/gallery_icon.svg') galleryIcon.value = '/images/gallery_icon.svg'
+// 城市景点图片：优先使用管理后台「热门景点」分类资源，回退本地 public/images
+// 后台命名规范（originalName）：
+//   {城市}_风景图          —— 顶部城市主图
+//   {城市}_导游服务_{1-4}  —— 导游服务卡片封面
+//   {城市}_导游详情_副图_{1-2} —— 导游详情右侧小图
+const attractionImgMap = ref({})
+
+const loadAttractionImages = async () => {
+  try {
+    const images = await AssetAPI.getImagesByCategory('热门景点')
+    const map = {}
+    ;(images || []).forEach((img) => {
+      const name = img.originalName || ''
+      const m = name.match(/^(.+?)_(风景图|导游服务_\d+|导游详情_副图_\d+)(?:\.\w+)?$/)
+      if (m && cityOptions.includes(m[1]) && img.fileUrl) {
+        // 同一名称保留第一条（后台按更新时间排序，取最新）
+        if (!map[name]) map[name] = img.fileUrl
+      }
+    })
+    attractionImgMap.value = map
+  } catch (e) {
+    // 加载失败时全部回退本地图片
+    attractionImgMap.value = {}
+  }
 }
 
-const getCitySceneryImg = (city) => `/images/${city}_风景图.jpg`
+const getCitySceneryImg = (city) =>
+  attractionImgMap.value[`${city}_风景图`] || `/images/${city}_风景图.jpg`
+
+const getManagedImg = (city, kind, fallback) =>
+  attractionImgMap.value[`${city}_${kind}`] || fallback
+
+onMounted(() => {
+  loadAttractionImages()
+  loadRegionDesc()
+  loadGuides()
+})
 const getCityShortDesc = (city) => {
+  // 优先使用后台「地区管理」维护的地区描述
+  if (regionDescMap.value[city]) return regionDescMap.value[city]
   const key = cityKeyMap[city]
   if (key) return t(`attractions.cityDesc.${key}`)
   return t('attractions.cityDescFallback')
+}
+
+// 地区描述缓存（来自 /api/regions 的 description 字段，管理后台地区管理可编辑）
+const regionDescMap = ref({})
+
+const loadRegionDesc = async () => {
+  try {
+    const data = await RegionAPI.listRegions()
+    const map = {}
+    ;(data?.regions || []).forEach((r) => {
+      if (r && r.name && r.description) map[r.name] = r.description
+    })
+    regionDescMap.value = map
+  } catch (e) {
+    regionDescMap.value = {}
+  }
 }
 
 const buildGuideServices = (city) => [
@@ -663,11 +758,46 @@ const buildGuideServices = (city) => [
   { id: 4, category: 'family', title: t('attractions.guideService.title4', { city: displayCity(city) }), rating: 4.7, price: 219, maxPeople: 5, coverIndex: 4 }
 ]
 
+// 后端导游服务缓存：{ 城市: [服务...] }，管理后台「热门景点管理」可增删改
+const backendGuides = ref({})
+
+const getGuidesForCity = (city) => {
+  const fromBackend = backendGuides.value[city]
+  if (fromBackend && fromBackend.length) return fromBackend
+  return buildGuideServices(city)
+}
+
+const loadGuides = async () => {
+  try {
+    const list = await AttractionAPI.getGuidesByCity()
+    const map = {}
+    ;(list || []).forEach((g) => {
+      const c = g.city
+      if (!c) return
+      if (!map[c]) map[c] = []
+      map[c].push({
+        id: g.id,
+        category: g.category || 'default',
+        title: g.title,
+        description: g.description || '',
+        rating: Number(g.rating) || 4.8,
+        price: Number(g.price) || 299,
+        maxPeople: g.maxPeople || 6,
+        coverIndex: g.coverIndex || 1
+      })
+    })
+    backendGuides.value = map
+  } catch (e) {
+    backendGuides.value = {}
+  }
+}
+
 const guideServices = computed(() => {
   locale.value
-  return buildGuideServices(selectedCity.value)
+  return getGuidesForCity(selectedCity.value)
 })
-const getGuideServiceCoverImg = (city, idx) => `/images/${city}_导游服务_${idx}.jpg`
+const getGuideServiceCoverImg = (city, idx) =>
+  getManagedImg(city, `导游服务_${idx}`, `/images/${city}_导游服务_${idx}.jpg`)
 
 const goHome = () => {
   router.push({ path: '/region-explore/attractions', query: { view: 'home', city: selectedCity.value } })
@@ -679,6 +809,11 @@ const goPlan = () => {
 
 const openGuideDetail = (guide) => {
   router.push({ path: '/region-explore/attractions', query: { view: 'guide-detail', city: selectedCity.value, guideId: String(guide.id) } })
+  // 详情页底部推荐卡片点击后滚回顶部，避免看起来"没有反应"
+  nextTick(() => {
+    document.querySelector('.content-area')?.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  })
 }
 
 const activeGuide = ref(null)
@@ -693,7 +828,7 @@ watch(
     const guideId = typeof route.query.guideId === 'string' ? route.query.guideId : ''
     const idNum = Number(guideId)
     locale.value
-    activeGuide.value = buildGuideServices(selectedCity.value).find((x) => x.id === idNum) || null
+    activeGuide.value = getGuidesForCity(selectedCity.value).find((x) => x.id === idNum) || null
   },
   { immediate: true }
 )
@@ -702,14 +837,23 @@ const getGuideDetailMainImg = (city) =>
   activeGuide.value ? getGuideServiceCoverImg(city, activeGuide.value.coverIndex) : `/images/${city}_导游详情_主图.jpg`
 
 const getGuideDetailSubImg = (city, idx) =>
-  activeGuide.value ? `/images/${city}_导游详情_${activeGuide.value.id}_副图_${idx}.jpg` : `/images/${city}_导游详情_副图_${idx}.jpg`
+  activeGuide.value
+    ? getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_${activeGuide.value.id}_副图_${idx}.jpg`)
+    : getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_副图_${idx}.jpg`)
 
 const onGuideSubImgError = (e, idx) => {
   const el = e?.target
   if (!el) return
-  const fallback = `/images/${selectedCity.value}_导游详情_副图_${idx}.jpg`
-  if (el.src && el.src.endsWith(fallback)) return
-  el.src = fallback
+  // 依次回退：{城市}_导游详情_副图_{idx}.jpg → {城市}_导游服务_{idx}.jpg → {城市}_风景图.jpg
+  const city = selectedCity.value
+  const chain = [
+    getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_副图_${idx}.jpg`),
+    getGuideServiceCoverImg(city, idx),
+    getCitySceneryImg(city)
+  ]
+  const cur = el.src || ''
+  const next = chain.find((u) => u && !cur.endsWith(u))
+  if (next && !cur.endsWith(next)) el.src = next
 }
 
 const guideOverviewText = computed(() => {
@@ -784,36 +928,103 @@ const scrollTo = (key) => {
   el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-const showGallery = ref(false)
-const galleryLoading = ref(false)
-const galleryImages = ref([])
-const galleryPage = ref(1)
-const galleryPerPage = 9
+// ============ 景点预约 ============
+const bookingVisible = ref(false)
+const bookingGuide = ref(null)
+const bookingError = ref('')
+const bookingSubmitting = ref(false)
+const bookingForm = reactive({
+  date: '',
+  slot: 'am',
+  people: 1,
+  name: '',
+  phone: '',
+  remark: ''
+})
 
-const galleryTotalPages = computed(() => Math.max(1, Math.ceil(galleryImages.value.length / galleryPerPage)))
-const galleryPageImages = computed(() => galleryImages.value.slice((galleryPage.value - 1) * galleryPerPage, galleryPage.value * galleryPerPage))
+const slotOptions = computed(() => [
+  { k: 'am', label: t('attractions.booking.slotAm') },
+  { k: 'pm', label: t('attractions.booking.slotPm') },
+  { k: 'allday', label: t('attractions.booking.slotAllDay') }
+])
 
-const openGallery = () => {
-  showGallery.value = true
-  galleryLoading.value = true
-  galleryPage.value = 1
-  const city = selectedCity.value
-  const id = activeGuide.value?.id
-  const base = id ? `/images/${city}_导游详情_${id}_图库_` : `/images/${city}_导游详情_图库_`
-  galleryImages.value = Array.from({ length: 12 }).map((_, i) => `${base}${i + 1}.jpg`)
-  galleryLoading.value = false
+const bookingEstimate = computed(() => {
+  const g = bookingGuide.value
+  if (!g) return 0
+  const total = Number(g.price || 0) * Math.max(1, Number(bookingForm.people || 1))
+  return Math.round(total * 100) / 100
+})
+
+const openBooking = (guide) => {
+  if (!guide) return
+  bookingGuide.value = guide
+  bookingError.value = ''
+  if (!bookingForm.date) bookingForm.date = todayStr.value
+  if (!bookingForm.slot) bookingForm.slot = 'am'
+  if (!bookingForm.people || bookingForm.people < 1) bookingForm.people = 1
+  if (!bookingForm.name) bookingForm.name = storage.get('userInfo')?.name || ''
+  bookingVisible.value = true
 }
 
-const closeGallery = () => {
-  showGallery.value = false
+const closeBooking = () => {
+  bookingVisible.value = false
 }
 
-const prevGallery = () => {
-  galleryPage.value = Math.max(1, galleryPage.value - 1)
+const changePeople = (delta) => {
+  const max = Number(bookingGuide.value?.maxPeople || 1)
+  const next = Number(bookingForm.people || 1) + delta
+  bookingForm.people = Math.min(max, Math.max(1, next))
 }
 
-const nextGallery = () => {
-  galleryPage.value = Math.min(galleryTotalPages.value, galleryPage.value + 1)
+// 已移除「查看我的预约」跳转：会离开当前景点详情页且无法原路返回
+const submitBooking = async () => {
+  bookingError.value = ''
+  const guide = bookingGuide.value
+  if (!guide) return
+
+  if (!bookingForm.date) {
+    bookingError.value = t('attractions.booking.errDate')
+    return
+  }
+  if (bookingForm.date < todayStr.value) {
+    bookingError.value = t('attractions.booking.errPastDate')
+    return
+  }
+  if (!/^1\d{10}$/.test(String(bookingForm.phone || '').trim())) {
+    bookingError.value = t('attractions.booking.errPhone')
+    return
+  }
+
+  bookingSubmitting.value = true
+  try {
+    await PersonalAPI.createBooking({
+      guideId: guide.id,
+      city: selectedCity.value,
+      guideTitle: guide.title,
+      coverImage: getGuideServiceCoverImg(selectedCity.value, guide.coverIndex),
+      contactName: String(bookingForm.name || '').trim(),
+      contactPhone: String(bookingForm.phone || '').trim(),
+      bookingDate: bookingForm.date,
+      timeSlot: bookingForm.slot,
+      peopleCount: bookingForm.people,
+      unitPrice: guide.price,
+      remark: String(bookingForm.remark || '').trim()
+    })
+    bookingVisible.value = false
+    bookingGuide.value = null
+    // 预约成功提示：用全局 ElMessage（原自定义 toast 只挂在定制行程视图里，
+    // 预约弹窗所在的景点详情视图根本渲染不到，导致成功后没有任何提示）
+    ElMessage.success(t('attractions.booking.success'))
+  } catch (e) {
+    const raw = String(e?.message || '')
+    if (/No message|404|Not Found|502|Failed to fetch|Network Error/i.test(raw)) {
+      bookingError.value = t('attractions.booking.serviceMissing')
+    } else {
+      bookingError.value = raw || t('attractions.booking.fail')
+    }
+  } finally {
+    bookingSubmitting.value = false
+  }
 }
 
 const planStep = ref(1)
@@ -941,8 +1152,6 @@ const toastMsg = ref('')
 const isGenerating = ref(false)
 const itineraryPlans = ref([])
 
-const vipSelectedPlan = ref('quarterly')
-
 let toastTimer = null
 
 const showToast = (msg) => {
@@ -951,7 +1160,7 @@ const showToast = (msg) => {
   toastTimer = window.setTimeout(() => {
     toastMsg.value = ''
     toastTimer = null
-  }, 2200)
+  }, 2000)
 }
 
 const addDaysStr = (dateStr, days) => {
@@ -1001,11 +1210,28 @@ const prevStep = () => {
   planStep.value = Math.max(1, planStep.value - 1)
 }
 
-const isVipActive = computed(() => {
-  const vip = storage.get('vipStatus')
-  if (!vip || !vip.active) return false
-  if (!vip.expiry) return false
-  return Date.now() < vip.expiry
+// 点击进度条回到已完成的步骤
+const goToStep = (s) => {
+  if (s >= 1 && s < planStep.value) {
+    planStep.value = s
+  }
+}
+
+// 已选内容摘要（Hero 下方 chips 展示）
+const planSummary = computed(() => {
+  const items = []
+  if (timeAnswerMode.value === 'month') {
+    items.push({ k: t('attractions.summary.time'), v: `${monthPlan.value.month} ${t('attractions.summary.monthUnit')} · ${monthPlan.value.days} ${t('attractions.summary.dayUnit')}` })
+  } else if (dateRange.value.start) {
+    items.push({ k: t('attractions.summary.time'), v: `${dateRange.value.start} ~ ${dateRange.value.end || '…'}` })
+  }
+  if (travelType.value) {
+    items.push({ k: t('attractions.summary.type'), v: t(`attractions.travelTypes.${travelType.value}`) })
+  }
+  if (selectedTags.value.length) {
+    items.push({ k: t('attractions.summary.interest'), v: selectedTagLabels.value.join('、') })
+  }
+  return items
 })
 
 const validateForm = () => {
@@ -1117,12 +1343,6 @@ const onGenerate = async () => {
 const backToPlan = () => {
   savePlanDraft()
   router.push({ path: '/region-explore/attractions', query: { view: 'plan', city: selectedCity.value, step: '4' } })
-}
-
-const goVip = () => {
-  savePlanDraft()
-  savePlanResult()
-  router.push({ path: '/vip', query: { from: 'region-attractions', city: selectedCity.value, returnView: 'plan-result', plan: vipSelectedPlan.value } })
 }
 
 const getPlanDraftKey = (city) => `region-attractions:plan-draft:${city}`
@@ -1268,6 +1488,26 @@ watch(
 
 .section {
   margin-top: 14px;
+}
+
+/* 行程方案结果页标题：显式固定样式，避免继承异常字号 */
+.plan-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.plan-title {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.35;
+  color: #023c48;
+}
+
+.plan-subtitle {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(2, 60, 72, 0.68);
 }
 
 .city-selector {
@@ -1548,63 +1788,269 @@ watch(
  * 行程定制页
  * ========================= */
 
-.plan-wrap {
-  padding: 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 10px 30px rgba(5, 93, 111, 0.1);
+.plan-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(5, 93, 111, 0.14);
 }
 
-.plan-title {
-  font-size: 18px;
+/* Hero 封面 */
+.plan-hero {
+  position: relative;
+  height: 190px;
+  overflow: hidden;
+}
+
+.plan-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.plan-hero-mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgba(4, 62, 74, 0.88) 0%, rgba(5, 93, 111, 0.62) 45%, rgba(10, 122, 143, 0.28) 100%);
+}
+
+.plan-hero-content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.plan-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
   font-weight: 900;
-  color: #023c48;
+  font-size: 17px;
+  letter-spacing: 0.5px;
 }
 
-.plan-subtitle {
-  margin-top: 6px;
+.plan-hero-sub {
+  color: rgba(255, 255, 255, 0.85);
   font-size: 13px;
-  color: rgba(2, 60, 72, 0.75);
+}
+
+.plan-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.plan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #055d6f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.plan-chip-k {
+  color: #0a7a8f;
+  opacity: 0.75;
+  font-weight: 900;
+}
+
+/* 主体：步骤轨 + 内容卡 */
+.plan-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0;
+}
+
+.plan-rail {
+  padding: 26px 10px 26px 24px;
+  border-right: 1px dashed rgba(5, 93, 111, 0.18);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(145, 233, 195, 0.08), rgba(77, 208, 225, 0.05));
+}
+
+.rail-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  user-select: none;
+  transition: background-color 0.2s ease;
+}
+
+.rail-node.clickable {
+  cursor: pointer;
+}
+
+.rail-node.clickable:hover {
+  background: rgba(77, 208, 225, 0.12);
+}
+
+.rail-dot {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 14px;
+  color: rgba(2, 60, 72, 0.5);
+  background: #ffffff;
+  border: 2px solid rgba(5, 93, 111, 0.2);
+  transition: all 0.25s ease;
+}
+
+.rail-node.active .rail-dot {
+  color: #ffffff;
+  background: linear-gradient(135deg, #0490a5, #06c3b6);
+  border-color: transparent;
+  box-shadow: 0 6px 14px rgba(4, 144, 165, 0.35);
+  transform: scale(1.06);
+}
+
+.rail-node.done .rail-dot {
+  color: #ffffff;
+  background: rgba(6, 195, 182, 0.8);
+  border-color: transparent;
+}
+
+.rail-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: rgba(2, 60, 72, 0.55);
+  white-space: nowrap;
+}
+
+.rail-node.active .rail-label {
+  color: #0490a5;
+}
+
+.rail-node.done .rail-label {
+  color: rgba(2, 60, 72, 0.85);
+}
+
+.rail-line {
+  width: 2px;
+  height: 22px;
+  margin-left: 26px;
+  border-radius: 2px;
+  background: rgba(5, 93, 111, 0.15);
+}
+
+.rail-line.filled {
+  background: linear-gradient(180deg, rgba(6, 195, 182, 0.85), rgba(4, 144, 165, 0.6));
+}
+
+.plan-main {
+  padding: 22px 24px 24px;
+}
+
+/* 顶部细进度条 */
+.plan-progress-track {
+  height: 5px;
+  border-radius: 5px;
+  background: rgba(5, 93, 111, 0.1);
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.plan-progress-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #06c3b6, #0490a5);
+  transition: width 0.35s ease;
 }
 
 .qa-block {
-  margin-top: 14px;
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(4, 144, 165, 0.06);
-  border: 1px solid rgba(5, 93, 111, 0.12);
+  padding: 4px 0 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .qa-title {
   font-weight: 900;
   color: #023c48;
-  margin-bottom: 10px;
-  font-size: 16px;
+  margin-bottom: 14px;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qa-title::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0490a5, #06c3b6);
+  flex: none;
 }
 
 .qa-desc {
-  margin-top: -4px;
-  margin-bottom: 10px;
+  margin-top: -6px;
+  margin-bottom: 12px;
   font-size: 13px;
-  color: rgba(2, 60, 72, 0.75);
+  color: rgba(2, 60, 72, 0.7);
 }
 
-.step-head {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.75);
-  border: 1px solid rgba(5, 93, 111, 0.12);
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
+@media (max-width: 860px) {
+  .plan-body {
+    grid-template-columns: 1fr;
+  }
 
-.step-title {
-  font-weight: 900;
-  color: #023c48;
-  font-size: 14px;
+  .plan-rail {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px 12px;
+    border-right: none;
+    border-bottom: 1px dashed rgba(5, 93, 111, 0.18);
+    flex-wrap: wrap;
+  }
+
+  .rail-node {
+    padding: 4px 8px;
+  }
+
+  .rail-line {
+    width: 18px;
+    height: 2px;
+    margin-left: 0;
+    align-self: center;
+  }
+
+  .plan-hero {
+    height: 160px;
+  }
 }
 
 .toast {
@@ -1612,13 +2058,18 @@ watch(
   top: 10px;
   z-index: 2;
   margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(255, 183, 0, 0.16);
-  border: 1px solid rgba(255, 183, 0, 0.28);
-  color: rgba(2, 60, 72, 0.9);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(181, 71, 8, 0.95), rgba(255, 183, 0, 0.92));
+  border: none;
+  color: #ffffff;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  box-shadow: 0 10px 26px rgba(120, 60, 8, 0.3);
+  backdrop-filter: blur(8px);
+  width: fit-content;
+  max-width: 100%;
 }
 
 .field-stack {
@@ -1632,9 +2083,12 @@ watch(
 }
 
 .step-actions {
-  margin-top: 14px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(5, 93, 111, 0.18);
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 10px;
 }
 
@@ -1920,25 +2374,6 @@ watch(
   color: #023c48;
 }
 
-.vip-lock {
-  margin-top: 10px;
-  padding: 14px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(255, 183, 0, 0.14), rgba(255, 107, 107, 0.1));
-  border: 1px solid rgba(255, 183, 0, 0.25);
-}
-
-.vip-price {
-  font-weight: 900;
-  color: #023c48;
-  margin-bottom: 10px;
-}
-
-.vip-price-strong {
-  font-size: 18px;
-  color: #b54708;
-}
-
 .plan-list {
   margin-top: 12px;
   display: grid;
@@ -2105,30 +2540,6 @@ watch(
   background: rgba(2, 60, 72, 0.04);
   border-radius: 14px;
   display: block;
-}
-
-.gallery-btn {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gallery-icon {
-  width: 22px;
-  height: 22px;
-}
-
-.gallery-btn:hover {
-  background: rgba(0, 0, 0, 0.48);
 }
 
 .anchor-bar {
@@ -2338,174 +2749,297 @@ watch(
   object-fit: cover;
 }
 
-/* 图库 */
-.gallery-modal {
-  width: min(920px, 100%);
-  border-radius: 14px;
-  background: #fff;
-  padding: 14px;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.25);
+/* 卡片操作区：查看详情 / 预约 */
+.card-actions {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
-.gallery-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.gallery-title {
-  font-weight: 900;
-  color: #023c48;
-  font-size: 14px;
-}
-
-.gallery-empty {
-  padding: 26px 12px;
-  text-align: center;
-  color: rgba(2, 60, 72, 0.75);
+.primary-btn.sm,
+.ghost-btn.sm {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
   font-size: 13px;
 }
 
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  max-height: min(70vh, 560px);
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.gallery-img {
-  width: 100%;
-  height: 160px;
-  border-radius: 14px;
-  object-fit: cover;
-  display: block;
-}
-
-.gallery-actions {
+/* 详情页预约条 */
+.detail-book-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 12px;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 12px 0 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(145, 233, 195, 0.22), rgba(77, 208, 225, 0.2));
+  box-shadow: inset 0 0 0 1px rgba(77, 208, 225, 0.35);
 }
 
-.gallery-page {
+.book-bar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #055d6f;
+  font-size: 13px;
+}
+
+.book-bar-price {
+  font-size: 24px;
   font-weight: 900;
+  color: #d9480f;
+}
+
+.book-bar-unit,
+.book-bar-score {
   color: rgba(2, 60, 72, 0.75);
-  font-size: clamp(14px, 2.2vw, 22px);
+  font-weight: 700;
+}
+
+.book-bar-dot {
+  opacity: 0.45;
+}
+
+.book-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 预约弹窗 */
+.booking-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+  padding: 20px 22px 22px;
+}
+
+.booking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.booking-title {
+  font-size: 19px;
+  font-weight: 900;
+  color: #023c48;
+}
+
+.booking-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(5, 93, 111, 0.16);
+  background: #ffffff;
+  color: #055d6f;
+  cursor: pointer;
+  font-size: 15px;
   line-height: 1;
 }
 
-.vip-plans {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.booking-close:hover {
+  background: rgba(5, 93, 111, 0.06);
+}
+
+.booking-summary {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  margin: 10px 0 12px;
-}
-
-.vip-plan {
+  padding: 10px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 183, 0, 0.25);
-  padding: 12px;
+  background: rgba(145, 233, 195, 0.14);
+  margin-bottom: 16px;
+}
+
+.booking-cover {
+  width: 76px;
+  height: 58px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.booking-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #023c48;
+  line-height: 1.3;
+}
+
+.booking-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: rgba(2, 60, 72, 0.66);
+}
+
+.booking-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-content: start;
+}
+
+.booking-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.booking-field.full {
+  grid-column: 1 / -1;
+}
+
+.booking-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #055d6f;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.booking-label-tip {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(2, 60, 72, 0.5);
+}
+
+.booking-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(5, 93, 111, 0.18);
+  background: #fbfefe;
+  color: #023c48;
+  font-size: 14px;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+textarea.booking-input {
+  height: auto;
+  padding: 10px 12px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.booking-input:focus {
+  border-color: rgba(4, 144, 165, 0.55);
+  box-shadow: 0 0 0 3px rgba(77, 208, 225, 0.18);
+}
+
+.booking-stepper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 200px;
+  height: 40px;
+  padding: 0 8px 0 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(5, 93, 111, 0.18);
+  background: #fbfefe;
+  box-sizing: border-box;
+}
+
+.step-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(4, 144, 165, 0.12);
+  color: #055d6f;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  flex-shrink: 0;
 }
 
-.vip-plan:hover {
-  transform: translateY(-1px);
+.step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
-.vip-plan.selected {
-  border-color: rgba(4, 144, 165, 0.6);
-  box-shadow: 0 14px 26px rgba(4, 144, 165, 0.18);
-  background: rgba(255, 255, 255, 0.92);
+.step-value {
+  min-width: 28px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  color: #023c48;
 }
 
-.vip-plan.recommend {
-  border-color: rgba(255, 107, 107, 0.35);
-  box-shadow: 0 10px 24px rgba(255, 107, 107, 0.12);
-}
-
-.vip-plan-top {
+.booking-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(5, 93, 111, 0.18);
+}
+
+.booking-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: rgba(2, 60, 72, 0.75);
+  font-weight: 700;
+}
+
+.booking-total-label {
+  font-size: 14px;
+}
+
+.booking-total-num {
+  font-size: 24px;
+  font-weight: 900;
+  color: #d9480f;
+}
+
+.booking-error {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(208, 48, 60, 0.1);
+  color: #c92a2a;
+  font-size: 13px;
+}
+
+.booking-actions {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
-.vip-plan-price {
-  font-weight: 900;
-  font-size: 22px;
-  color: #023c48;
-}
+@media (max-width: 560px) {
+  .booking-form {
+    grid-template-columns: 1fr;
+  }
 
-.vip-plan-unit {
-  font-size: 13px;
-  font-weight: 800;
-  color: rgba(2, 60, 72, 0.7);
-  margin-left: 4px;
-}
+  .booking-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-.vip-badges {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.vip-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.vip-badge.discount {
-  background: rgba(255, 107, 107, 0.16);
-  color: #b54708;
-}
-
-.vip-badge.recommend {
-  background: rgba(4, 144, 165, 0.12);
-  color: #023c48;
-}
-
-.vip-plan-origin {
-  margin-top: 6px;
-  font-size: 12px;
-  color: rgba(2, 60, 72, 0.55);
-  text-decoration: line-through;
-}
-
-.vip-benefits {
-  margin-top: 10px;
-  display: grid;
-  gap: 8px;
-}
-
-.vip-benefit {
-  position: relative;
-  padding-left: 18px;
-  font-size: 13px;
-  color: rgba(2, 60, 72, 0.85);
-  font-weight: 800;
-}
-
-.vip-benefit::before {
-  content: '✓';
-  position: absolute;
-  left: 0;
-  top: 0;
-  color: rgba(4, 144, 165, 0.9);
-  font-weight: 900;
+  .booking-actions {
+    justify-content: flex-end;
+  }
 }
 
 @media (max-width: 960px) {
@@ -2564,10 +3098,6 @@ watch(
 
   .detail-sub {
     height: 150px;
-  }
-
-  .vip-plans {
-    grid-template-columns: 1fr;
   }
 
   .comment-summary {
