@@ -65,7 +65,7 @@ export default {
     }
   },
   app: {
-    title: '粤语学习平台',
+    title: '粤地探索',
     brand: '粤韵'
   },
 
@@ -329,7 +329,29 @@ export default {
       macau: '历史街区与葡风美食'
     },
     citySceneryAlt: '{city} 风景图',
-    nearbyRecommend: '{city} 城市附近推荐',
+    nearbyRecommend: '{city} 城市特色',
+    featuresSub: '从本地风物与城市记忆出发，挑一处慢慢认识这里。',
+    featuresLoading: '正在整理城市特色…',
+    featureFallback: {
+      kaipingDiaolou: {
+        title: '开平碉楼',
+        description: '集防卫与居住于一体的乡土建筑，世界文化遗产。'
+      },
+      jiangmenChenpi: {
+        title: '江门陈皮',
+        description: '百年陈皮百年香，国家地理标志产品，药食同源珍品。'
+      },
+      taishanHuangshanfan: {
+        title: '台山黄鳝饭',
+        description: '江门特色主食代表，米饭鲜香软糯，鳝肉嫩滑入味。'
+      },
+      chikanAncientTown: {
+        title: '赤坎古镇',
+        description: '骑楼连绵的百年古镇，侨乡文化的活化石。'
+      },
+      genericTitle: '{city} 城市特色',
+      genericDescription: '更多本地特色地点正在整理中。'
+    },
     scoreTitle: '{score} 分',
     priceLabel: '价格',
     priceUnit: '/单',
@@ -387,13 +409,33 @@ export default {
       unlock: '开通会员解锁'
     },
 
-    planTitle: '{city} · 行程方案',
-    planSubtitle: '已根据你的偏好生成 {count} 个方案',
+    planTitle: '{city} · 粤游灵感方案',
+    planSubtitle: '已根据你的偏好生成 {count} 套灵感方案',
     backEdit: '返回修改',
-    generatingTitle: '正在为您生成个性化定制行程',
-    generatingSub: '请稍候，我们正在整理你的偏好并匹配路线…',
-    generated: '生成成功',
-    planCardTitle: '方案 {index}',
+    generatingTitle: '正在生成你的粤游灵感单',
+    generatingSub: '请稍候，我们正在根据你的偏好整理城市玩法…',
+    generated: '生成完成',
+    planCardTitle: '灵感方案 {index}',
+    warningsTitle: '温馨提示',
+    moodTitle: '适合氛围',
+    period: {
+      morning: '上午',
+      lunch: '午餐',
+      afternoon: '午后',
+      evening: '傍晚'
+    },
+    foodKeywords: '本地味道',
+    cantoneseTask: {
+      title: '粤地文化体验',
+      scene: '场景',
+      phrase: '学会这一句',
+      meaning: '意思'
+    },
+    tipsTitle: '出行提示',
+    noPlans: '暂未生成可用的灵感方案',
+    loginRequired: '请先登录后生成粤游灵感',
+    regionNotFound: '未找到当前城市的地区信息，请稍后重试',
+    generateFailed: '灵感生成失败，请稍后重试',
     kv: {
       start: '起点',
       end: '终点',
@@ -419,8 +461,8 @@ export default {
       light: '简餐'
     },
 
-    customPlanTitle: '{city} · 个性化定制行程',
-    customPlanSubtitle: '回答几个问题，我们将为你生成 2-3 个行程方案',
+    customPlanTitle: '{city} · 个性化粤游灵感',
+    customPlanSubtitle: '回答几个问题，我们将为你生成城市玩法灵感',
     stepTitle: '问题 {step} / {total}',
     stepSub: '填写完成后点击“下一个”继续',
     stepNav: {
@@ -439,10 +481,16 @@ export default {
     back: '返回',
     next: '下一个',
     generating: '生成中...',
-    generate: '生成行程',
+    generate: '生成灵感',
     yes: '是的',
     no: '不',
     selectedInterests: '已选兴趣',
+    generation: {
+      organizing: '正在整理你的偏好…',
+      composing: '正在把偏好和城市特色组合起来…',
+      checking: '正在检查方案内容…',
+      keepOpen: '通常需要几秒，请不要关闭页面'
+    },
 
     step1: {
       title: '出行时间',
@@ -630,9 +678,9 @@ export default {
       fillDateOrMonth: '请填写开始日期与结束日期，或选择“不清楚具体日期”。',
       startNotBeforeToday: '开始日期不能早于今天。',
       endNotBeforeStart: '结束日期不能早于开始日期。',
-      endNotBeyond7: '结束日期不能超过开始日期 + 7 天。',
+      endNotBeyond7: '一次建议最多规划30天，可分段生成。',
       monthRange: '请选择 1-12 月。',
-      daysPositive: '请填写出行天数（需大于 0）。',
+      daysPositive: '出行天数需在 1-30 天之间。',
       chooseTravelType: '请选择旅行类型。',
       chooseAtLeastOneTag: '请至少选择 1 个兴趣标签。'
     }

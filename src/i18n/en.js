@@ -65,7 +65,7 @@ export default {
     }
   },
   app: {
-    title: 'Cantonese Learning Platform',
+    title: 'Explore Guangdong',
     brand: 'Yue'
   },
   lang: {
@@ -328,7 +328,29 @@ export default {
       macau: 'Historic districts and Portuguese flavors.'
     },
     citySceneryAlt: '{city} scenery',
-    nearbyRecommend: 'Recommended near {city}',
+    nearbyRecommend: '{city} highlights',
+    featuresSub: 'Start with the places and traditions that give this city its character.',
+    featuresLoading: 'Gathering local highlights…',
+    featureFallback: {
+      kaipingDiaolou: {
+        title: 'Kaiping Diaolou',
+        description: 'Historic watchtowers and residences shaped by overseas-Chinese heritage.'
+      },
+      jiangmenChenpi: {
+        title: 'Jiangmen Chenpi',
+        description: 'A centuries-old local specialty prized for its aroma and culinary uses.'
+      },
+      taishanHuangshanfan: {
+        title: 'Taishan Eel Rice',
+        description: 'A Jiangmen staple known for fragrant rice and tender eel.'
+      },
+      chikanAncientTown: {
+        title: 'Chikan Ancient Town',
+        description: 'A historic arcaded town and living record of overseas-Chinese culture.'
+      },
+      genericTitle: '{city} highlights',
+      genericDescription: 'More local highlights are being organized.'
+    },
     scoreTitle: '{score} pts',
     priceLabel: 'Price',
     priceUnit: '/order',
@@ -386,13 +408,33 @@ export default {
       unlock: 'Unlock with VIP'
     },
 
-    planTitle: '{city} · Itinerary Plans',
-    planSubtitle: '{count} plan(s) generated based on your preferences',
+    planTitle: '{city} · Travel Inspiration',
+    planSubtitle: '{count} inspiration plan(s) generated from your preferences',
     backEdit: 'Edit',
-    generatingTitle: 'Generating your personalized itinerary',
-    generatingSub: 'Please wait while we match routes to your preferences…',
+    generatingTitle: 'Generating your travel inspiration',
+    generatingSub: 'Please wait while we match city experiences to your preferences…',
     generated: 'Generated',
-    planCardTitle: 'Plan {index}',
+    planCardTitle: 'Inspiration {index}',
+    warningsTitle: 'Please note',
+    moodTitle: 'Mood',
+    period: {
+      morning: 'Morning',
+      lunch: 'Lunch',
+      afternoon: 'Afternoon',
+      evening: 'Evening'
+    },
+    foodKeywords: 'Local flavors',
+    cantoneseTask: {
+      title: 'Local culture experience',
+      scene: 'Scene',
+      phrase: 'Try saying',
+      meaning: 'Meaning'
+    },
+    tipsTitle: 'Travel tips',
+    noPlans: 'No inspiration plans are available yet',
+    loginRequired: 'Please sign in before generating travel inspiration',
+    regionNotFound: 'City information could not be found. Please try again later.',
+    generateFailed: 'Could not generate inspiration. Please try again later.',
     kv: {
       start: 'Start',
       end: 'End',
@@ -418,8 +460,8 @@ export default {
       light: 'Light'
     },
 
-    customPlanTitle: '{city} · Customize Trip',
-    customPlanSubtitle: 'Answer a few questions and we will generate 2-3 itinerary plans for you.',
+    customPlanTitle: '{city} · Personalized Inspiration',
+    customPlanSubtitle: 'Answer a few questions and we will create city inspiration ideas for you.',
     stepTitle: 'Question {step} / {total}',
     stepSub: 'Complete the form and click Next to continue',
     stepNav: {
@@ -438,10 +480,16 @@ export default {
     back: 'Back',
     next: 'Next',
     generating: 'Generating...',
-    generate: 'Generate',
+    generate: 'Generate ideas',
     yes: 'Yes',
     no: 'No',
     selectedInterests: 'Selected',
+    generation: {
+      organizing: 'Organizing your preferences…',
+      composing: 'Combining your preferences with city highlights…',
+      checking: 'Checking the ideas…',
+      keepOpen: 'This usually takes a few seconds. Please keep this page open.'
+    },
 
     step1: {
       title: 'Travel dates',
@@ -629,9 +677,9 @@ export default {
       fillDateOrMonth: 'Please fill in start & end dates, or choose “I don\'t know the exact dates”.',
       startNotBeforeToday: 'Start date cannot be earlier than today.',
       endNotBeforeStart: 'End date cannot be earlier than start date.',
-      endNotBeyond7: 'End date cannot be more than 7 days after the start date.',
+      endNotBeyond7: 'A single suggestion can cover at most 30 days. You can generate it in sections.',
       monthRange: 'Please select a month between 1 and 12.',
-      daysPositive: 'Please enter travel days (must be > 0).',
+      daysPositive: 'Please choose between 1 and 30 travel days.',
       chooseTravelType: 'Please choose a travel type.',
       chooseAtLeastOneTag: 'Please select at least one interest tag.'
     }

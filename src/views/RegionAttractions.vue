@@ -33,38 +33,39 @@
             <div class="city-title">{{ displayCity(selectedCity) }}</div>
           </div>
           <div class="city-desc">{{ getCityShortDesc(selectedCity) }}</div>
-          <button class="primary-btn big" type="button" @click="goPlan">{{ t('attractions.customizeTrip') }}</button>
         </div>
       </div>
 
-      <div class="section-block">
-        <div class="block-title">{{ t('attractions.nearbyRecommend', { city: displayCity(selectedCity) }) }}</div>
-        <div class="guide-grid">
-          <div v-for="g in guideServices" :key="g.id" class="guide-card">
-            <div class="card-img-wrap">
-              <img class="card-img clickable" :src="getGuideServiceCoverImg(selectedCity, g.coverIndex)" :alt="g.title" loading="lazy" @click="openGuideDetail(g)" />
-            </div>
-            <div class="card-body">
-              <div class="card-title-row">
-                <div class="card-title">{{ g.title }}</div>
-                <div class="card-rating" :title="t('attractions.scoreTitle', { score: g.rating })">
-                  <div class="stars">
-                    <div class="stars-bg">★★★★★</div>
-                    <div class="stars-fg" :style="{ width: `${(g.rating / 5) * 100}%` }">★★★★★</div>
-                  </div>
-                  <div class="rating-num">{{ g.rating.toFixed(1) }}</div>
-                </div>
-              </div>
-              <div class="card-meta">
-                <div class="meta-item"><span class="meta-label">{{ t('attractions.priceLabel') }}</span> ¥{{ g.price }}{{ t('attractions.priceUnit') }}</div>
-                <div class="meta-item"><span class="meta-label">{{ t('attractions.maxPeopleLabel') }}</span> {{ g.maxPeople }} {{ t('attractions.peopleUnit') }}</div>
-              </div>
-              <div class="card-actions">
-                <button class="ghost-btn sm" type="button" @click="openGuideDetail(g)">{{ t('attractions.viewDetail') }}</button>
-                <button class="primary-btn sm" type="button" @click="openBooking(g)">{{ t('attractions.book') }}</button>
-              </div>
-            </div>
+      <div class="section-block feature-section">
+        <div class="feature-section-head">
+          <div>
+            <div class="block-title">{{ t('attractions.nearbyRecommend', { city: displayCity(selectedCity) }) }}</div>
+            <div class="block-subtitle">{{ t('attractions.featuresSub', { city: displayCity(selectedCity) }) }}</div>
           </div>
+        </div>
+
+        <div v-if="regionFeaturesLoading" class="feature-status" aria-busy="true">
+          {{ t('attractions.featuresLoading') }}
+        </div>
+
+        <div v-else class="feature-grid">
+          <article v-for="feature in regionFeatures" :key="feature.id" class="feature-card">
+            <div class="feature-thumb">
+              <img
+                v-if="feature.image"
+                class="feature-img"
+                :src="feature.image"
+                :alt="feature.title"
+                loading="lazy"
+                @error="onFeatureImageError(feature, $event)"
+              />
+              <span v-else class="feature-mark" aria-hidden="true">{{ feature.title.slice(0, 1) }}</span>
+            </div>
+            <div class="feature-copy">
+              <div class="feature-title">{{ feature.title }}</div>
+              <div class="feature-desc">{{ feature.description }}</div>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -87,39 +88,81 @@
         <div v-else class="result-wrap">
           <div class="result-title">{{ t('attractions.generated') }}</div>
 
-          <div class="plan-list">
-            <div v-for="(p, idx) in itineraryPlans" :key="idx" class="plan-card">
-              <div class="plan-card-title">{{ t('attractions.planCardTitle', { index: idx + 1 }) }}：{{ p.title || `${p.start} → ${p.end}` }}</div>
-              <div class="plan-card-body">
-                <div class="plan-kv"><span class="k">{{ t('attractions.kv.start') }}</span><span class="v">{{ p.start }}</span></div>
-                <div class="plan-kv"><span class="k">{{ t('attractions.kv.end') }}</span><span class="v">{{ p.end }}</span></div>
-                <div class="plan-kv"><span class="k">{{ t('attractions.kv.transport') }}</span><span class="v">{{ p.transport }}</span></div>
-                <div class="plan-kv"><span class="k">{{ t('attractions.kv.meals') }}</span><span class="v">{{ p.mealsIncluded ? t('attractions.mealsIncluded') : t('attractions.mealsNotIncluded') }}</span></div>
+          <div v-if="planWarnings.length" class="plan-warning" role="status">
+            <div class="plan-warning-title">{{ t('attractions.warningsTitle') }}</div>
+            <div v-for="(warning, wi) in planWarnings" :key="wi" class="plan-warning-text">{{ warning }}</div>
+          </div>
 
-                <div class="plan-subblock">
-                  <div class="subblock-title">{{ t('attractions.sub.spots') }}</div>
-                  <div v-for="(s, si) in p.spots" :key="si" class="spot-row">
-                    <div class="spot-name">{{ s.name }}</div>
-                    <div class="spot-time">{{ s.stay }}</div>
-                    <div class="spot-ticket">{{ t('attractions.spot.ticket') }}：{{ s.ticketPrice }}</div>
-                    <div class="spot-appoint">{{ t('attractions.spot.reservation') }}：{{ s.needReservation ? t('attractions.need') : t('attractions.noNeed') }}</div>
+          <div v-if="!itineraryPlans.length" class="plan-empty">{{ t('attractions.noPlans') }}</div>
+
+          <div v-else class="plan-list">
+            <div v-for="(p, idx) in itineraryPlans" :key="p.id || idx" class="plan-card">
+              <div class="plan-card-title">
+                {{ t('attractions.planCardTitle', { index: idx + 1 }) }}<span v-if="formatPlanTitle(p.title)"> · {{ formatPlanTitle(p.title) }}</span>
+              </div>
+              <div class="plan-card-body">
+                <div v-if="p.summary" class="plan-summary">{{ p.summary }}</div>
+
+                <div v-if="Array.isArray(p.mood) && p.mood.length" class="plan-mood">
+                  <span class="plan-meta-label">{{ t('attractions.moodTitle') }}</span>
+                  <span v-for="(item, mi) in p.mood" :key="mi" class="plan-mood-chip">{{ item }}</span>
+                </div>
+
+                <div
+                  v-for="(block, bi) in (Array.isArray(p.blocks) ? p.blocks : [])"
+                  :key="`${idx}-${bi}`"
+                  class="plan-subblock"
+                >
+                  <div class="block-heading">
+                    <span class="block-period">{{ t(`attractions.period.${block.period}`) }}</span>
+                    <span class="subblock-title">{{ formatBlockTheme(block.theme, block.period) }}</span>
+                  </div>
+                  <div v-if="block.advice" class="subblock-text">{{ block.advice }}</div>
+
+                  <div v-if="Array.isArray(block.pois) && block.pois.length" class="inspiration-poi-list">
+                    <div v-for="poi in block.pois" :key="poi.id" class="inspiration-poi">
+                      <img
+                        v-if="poi.image"
+                        class="inspiration-poi-img"
+                        :src="poi.image"
+                        :alt="poi.title"
+                        loading="lazy"
+                        @error="hideBrokenImage"
+                      />
+                      <div class="inspiration-poi-main">
+                        <div class="inspiration-poi-title">{{ poi.title }}</div>
+                        <div v-if="poi.description" class="inspiration-poi-desc">{{ poi.description }}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="Array.isArray(block.foodKeywords) && block.foodKeywords.length" class="keyword-row">
+                    <span class="keyword-label">{{ t('attractions.foodKeywords') }}</span>
+                    <span v-for="(keyword, ki) in block.foodKeywords" :key="ki" class="keyword-chip">{{ keyword }}</span>
                   </div>
                 </div>
 
-                <div class="plan-subblock">
-                  <div class="subblock-title">{{ t('attractions.sub.restaurants') }}</div>
-                  <div class="subblock-text">{{ t('attractions.meal.main') }}：{{ p.mealRestaurants.main }}</div>
-                  <div class="subblock-text">{{ t('attractions.meal.light') }}：{{ p.mealRestaurants.light }}</div>
+                <div v-if="p.cantoneseTask" class="cantonese-task">
+                  <div class="cantonese-task-title">{{ t('attractions.cantoneseTask.title') }}</div>
+                  <div class="cantonese-task-row">
+                    <span class="cantonese-task-label">{{ t('attractions.cantoneseTask.scene') }}</span>
+                    <span>{{ p.cantoneseTask.scene }}</span>
+                  </div>
+                  <div class="cantonese-task-row">
+                    <span class="cantonese-task-label">{{ t('attractions.cantoneseTask.phrase') }}</span>
+                    <strong class="cantonese-task-phrase">{{ p.cantoneseTask.phrase }}</strong>
+                  </div>
+                  <div class="cantonese-task-row">
+                    <span class="cantonese-task-label">{{ t('attractions.cantoneseTask.meaning') }}</span>
+                    <span>{{ p.cantoneseTask.meaning }}</span>
+                  </div>
                 </div>
 
-                <div class="plan-subblock">
-                  <div class="subblock-title">{{ t('attractions.sub.highlights') }}</div>
-                  <div class="subblock-text">{{ p.highlights }}</div>
-                </div>
-
-                <div class="plan-subblock">
-                  <div class="subblock-title">{{ t('attractions.sub.notes') }}</div>
-                  <div class="subblock-text">{{ p.notes }}</div>
+                <div v-if="Array.isArray(p.tips) && p.tips.length" class="plan-subblock">
+                  <div class="subblock-title">{{ t('attractions.tipsTitle') }}</div>
+                  <ul class="plan-tips">
+                    <li v-for="(tip, ti) in p.tips" :key="ti">{{ tip }}</li>
+                  </ul>
                 </div>
               </div>
             </div>
@@ -154,7 +197,7 @@
             <template v-for="s in planTotalSteps" :key="s">
               <div
                 class="rail-node"
-                :class="{ active: planStep === s, done: planStep > s, clickable: s < planStep }"
+                :class="{ active: planStep === s, done: planStep > s, clickable: !isGenerating && s < planStep }"
                 @click="goToStep(s)"
               >
                 <div class="rail-dot">{{ planStep > s ? '✓' : s }}</div>
@@ -166,10 +209,23 @@
 
           <!-- 右侧内容卡 -->
           <div class="plan-main">
-            <div class="plan-progress-track">
-              <div class="plan-progress-fill" :style="{ width: `${((planStep - 1) / (planTotalSteps - 1)) * 100}%` }"></div>
-            </div>
+            <div class="plan-stage-card">
+              <div class="stage-heading">
+                <div class="stage-step">{{ t('attractions.stepTitle', { step: planStep, total: planTotalSteps }) }}</div>
+                <div class="stage-name">{{ t(`attractions.stepNav.s${planStep}`) }}</div>
+              </div>
+              <div
+                class="plan-progress-track"
+                role="progressbar"
+                :aria-label="t(`attractions.stepNav.s${planStep}`)"
+                aria-valuemin="1"
+                :aria-valuemax="planTotalSteps"
+                :aria-valuenow="planStep"
+              >
+                <div class="plan-progress-fill" :style="{ width: `${(planStep / planTotalSteps) * 100}%` }"></div>
+              </div>
 
+              <template v-if="!isGenerating">
             <!-- Step 1：出行时间（具体日期 vs 月份+天数 二选一） -->
             <div v-if="planStep === 1" class="qa-block">
               <div class="qa-title">{{ t('attractions.step1.title') }}</div>
@@ -317,26 +373,47 @@
 
               <div v-if="selectedTags.length" class="small-note">{{ t('attractions.selectedInterests') }}：{{ selectedTagLabels.join('、') }}</div>
             </div>
+              </template>
 
-            <div class="step-actions">
-              <button class="ghost-btn" type="button" :disabled="planStep === 1" @click="prevStep">{{ t('attractions.back') }}</button>
-              <button
-                v-if="planStep < planTotalSteps"
-                class="primary-btn big"
-                type="button"
-                @click="nextStep"
-              >
-                {{ t('attractions.next') }} →
-              </button>
-              <button
-                v-else
-                class="primary-btn big"
-                type="button"
-                :disabled="isGenerating"
-                @click="onGenerate"
-              >
-                {{ isGenerating ? t('attractions.generating') : `✨ ${t('attractions.generate')}` }}
-              </button>
+              <div v-else class="generation-panel" role="status" aria-live="polite">
+                <div class="generation-spinner" aria-hidden="true"></div>
+                <div class="generation-copy">
+                  <div class="generation-title">{{ generationMessages[generationMessageIndex] }}</div>
+                  <div class="generation-sub">{{ t('attractions.generation.keepOpen') }}</div>
+                </div>
+                <div class="generation-steps" aria-hidden="true">
+                  <span
+                    v-for="(_, index) in generationMessages"
+                    :key="index"
+                    class="generation-step"
+                    :class="{ active: index <= generationMessageIndex }"
+                  ></span>
+                </div>
+              </div>
+
+              <div v-if="formError" class="plan-error" role="alert">{{ formError }}</div>
+
+              <div class="step-actions">
+                <button class="ghost-btn" type="button" :disabled="isGenerating || planStep === 1" @click="prevStep">{{ t('attractions.back') }}</button>
+                <button
+                  v-if="planStep < planTotalSteps"
+                  class="primary-btn big"
+                  type="button"
+                  @click="nextStep"
+                >
+                  {{ t('attractions.next') }} →
+                </button>
+                <button
+                  v-else
+                  class="primary-btn big"
+                  type="button"
+                  :disabled="isGenerating"
+                  :aria-busy="isGenerating"
+                  @click="onGenerate"
+                >
+                  {{ isGenerating ? t('attractions.generating') : `✨ ${t('attractions.generate')}` }}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -607,8 +684,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import api from '@/api'
-import { AssetAPI, AttractionAPI, PersonalAPI, RegionAPI } from '@/api'
+import { AssetAPI, AttractionAPI, PersonalAPI, RegionAPI, TravelInspirationAPI } from '@/api'
 import { storage } from '@/utils/storage'
 
 // 说明：
@@ -724,8 +800,7 @@ const getManagedImg = (city, kind, fallback) =>
 
 onMounted(() => {
   loadAttractionImages()
-  loadRegionDesc()
-  loadGuides()
+  loadRegionDesc().then(() => loadRegionFeatures())
 })
 const getCityShortDesc = (city) => {
   // 优先使用后台「地区管理」维护的地区描述
@@ -737,19 +812,114 @@ const getCityShortDesc = (city) => {
 
 // 地区描述缓存（来自 /api/regions 的 description 字段，管理后台地区管理可编辑）
 const regionDescMap = ref({})
+const regionIdMap = ref({})
+const regionFeatures = ref([])
+const regionFeaturesLoading = ref(true)
+let regionFeatureRequestSeq = 0
 
 const loadRegionDesc = async () => {
   try {
     const data = await RegionAPI.listRegions()
-    const map = {}
+    const descMap = {}
+    const idMap = {}
     ;(data?.regions || []).forEach((r) => {
-      if (r && r.name && r.description) map[r.name] = r.description
+      if (!r || !r.name) return
+      if (r.description) descMap[r.name] = r.description
+      if (r.id !== undefined && r.id !== null && r.id !== '') idMap[r.name] = r.id
     })
-    regionDescMap.value = map
+    regionDescMap.value = descMap
+    regionIdMap.value = idMap
   } catch (e) {
     regionDescMap.value = {}
+    regionIdMap.value = {}
   }
 }
+
+const getFallbackRegionFeatures = (city) => {
+  if (city === '江门') {
+    return [
+      {
+        id: 'fallback-kaiping-diaolou',
+        title: t('attractions.featureFallback.kaipingDiaolou.title'),
+        description: t('attractions.featureFallback.kaipingDiaolou.description'),
+        image: ''
+      },
+      {
+        id: 'fallback-jiangmen-chenpi',
+        title: t('attractions.featureFallback.jiangmenChenpi.title'),
+        description: t('attractions.featureFallback.jiangmenChenpi.description'),
+        image: ''
+      },
+      {
+        id: 'fallback-taishan-huangshanfan',
+        title: t('attractions.featureFallback.taishanHuangshanfan.title'),
+        description: t('attractions.featureFallback.taishanHuangshanfan.description'),
+        image: ''
+      },
+      {
+        id: 'fallback-chikan-ancient-town',
+        title: t('attractions.featureFallback.chikanAncientTown.title'),
+        description: t('attractions.featureFallback.chikanAncientTown.description'),
+        image: ''
+      }
+    ]
+  }
+
+  return [
+    {
+      id: `fallback-${city}`,
+      title: t('attractions.featureFallback.genericTitle', { city: displayCity(city) }),
+      description: t('attractions.featureFallback.genericDescription'),
+      image: ''
+    }
+  ]
+}
+
+const loadRegionFeatures = async () => {
+  const city = selectedCity.value
+  const requestSeq = ++regionFeatureRequestSeq
+  regionFeaturesLoading.value = true
+
+  try {
+    let regionId = regionIdMap.value[city]
+    if (regionId === undefined || regionId === null) {
+      await loadRegionDesc()
+      regionId = regionIdMap.value[city]
+    }
+    if (regionId === undefined || regionId === null) {
+      if (requestSeq === regionFeatureRequestSeq) {
+        regionFeatures.value = getFallbackRegionFeatures(city)
+      }
+      return
+    }
+
+    const data = await RegionAPI.detail(regionId)
+    if (requestSeq !== regionFeatureRequestSeq) return
+
+    const features = (Array.isArray(data?.regionInfo?.features) ? data.regionInfo.features : [])
+      .map((feature, index) => ({
+        id: feature?.id ?? `${city}-${index}`,
+        title: String(feature?.title || feature?.name || '').trim(),
+        description: String(feature?.description || feature?.desc || '').trim(),
+        image: String(feature?.image || '').trim()
+      }))
+      .filter((feature) => feature.title)
+
+    regionFeatures.value = features.length ? features : getFallbackRegionFeatures(city)
+  } catch (e) {
+    if (requestSeq === regionFeatureRequestSeq) {
+      regionFeatures.value = getFallbackRegionFeatures(city)
+    }
+  } finally {
+    if (requestSeq === regionFeatureRequestSeq) {
+      regionFeaturesLoading.value = false
+    }
+  }
+}
+
+watch(selectedCity, () => {
+  if (currentView.value === 'home') loadRegionFeatures()
+})
 
 const buildGuideServices = (city) => [
   { id: 1, category: 'default', title: t('attractions.guideService.title1', { city: displayCity(city) }), rating: 4.8, price: 299, maxPeople: 6, coverIndex: 1 },
@@ -791,6 +961,10 @@ const loadGuides = async () => {
     backendGuides.value = {}
   }
 }
+
+watch(currentView, (view) => {
+  if (view === 'guide-detail') loadGuides()
+}, { immediate: true })
 
 const guideServices = computed(() => {
   locale.value
@@ -1032,6 +1206,7 @@ const planTotalSteps = 4
 
 const timeAnswerMode = ref('date')
 const dateRange = ref({ start: '', end: '' })
+const MAX_PLAN_DAYS = 30
 const monthPlan = ref({ month: new Date().getMonth() + 1, days: 0 })
 
 const todayStr = computed(() => {
@@ -1046,7 +1221,7 @@ const dateRangeEndMin = computed(() => dateRange.value.start || todayStr.value)
 const dateRangeEndMax = computed(() => {
   if (!dateRange.value.start) return ''
   const d = new Date(dateRange.value.start)
-  d.setDate(d.getDate() + 7)
+  d.setDate(d.getDate() + MAX_PLAN_DAYS - 1)
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -1069,7 +1244,7 @@ const switchToDateMode = () => {
 
 const normalizeDays = () => {
   if (typeof monthPlan.value.days !== 'number' || Number.isNaN(monthPlan.value.days)) monthPlan.value.days = 0
-  monthPlan.value.days = Math.max(0, Math.floor(monthPlan.value.days))
+  monthPlan.value.days = Math.min(MAX_PLAN_DAYS, Math.max(0, Math.floor(monthPlan.value.days)))
 }
 
 const decDays = () => {
@@ -1079,7 +1254,7 @@ const decDays = () => {
 
 const incDays = () => {
   normalizeDays()
-  monthPlan.value.days = monthPlan.value.days + 1
+  monthPlan.value.days = Math.min(MAX_PLAN_DAYS, monthPlan.value.days + 1)
 }
 
 const travelTypes = ['solo', 'partner', 'friends', 'family']
@@ -1151,6 +1326,8 @@ const formError = ref('')
 const toastMsg = ref('')
 const isGenerating = ref(false)
 const itineraryPlans = ref([])
+const planWarnings = ref([])
+const planRequestId = ref('')
 
 let toastTimer = null
 
@@ -1162,6 +1339,36 @@ const showToast = (msg) => {
     toastTimer = null
   }, 2000)
 }
+
+const generationMessageIndex = ref(0)
+const generationMessages = computed(() => [
+  t('attractions.generation.organizing'),
+  t('attractions.generation.composing'),
+  t('attractions.generation.checking')
+])
+let generationMessageTimer = null
+
+const stopGenerationMessages = () => {
+  if (generationMessageTimer) {
+    window.clearInterval(generationMessageTimer)
+    generationMessageTimer = null
+  }
+}
+
+watch(isGenerating, (active) => {
+  stopGenerationMessages()
+  generationMessageIndex.value = 0
+  if (active) {
+    generationMessageTimer = window.setInterval(() => {
+      generationMessageIndex.value = (generationMessageIndex.value + 1) % generationMessages.value.length
+    }, 1600)
+  }
+})
+
+onUnmounted(() => {
+  stopGenerationMessages()
+  if (toastTimer) window.clearTimeout(toastTimer)
+})
 
 const addDaysStr = (dateStr, days) => {
   const d = new Date(dateStr)
@@ -1180,12 +1387,12 @@ const validateStep = (step) => {
       if (!start || !end) return t('attractions.validation.fillDateOrMonth')
       if (start < todayStr.value) return t('attractions.validation.startNotBeforeToday')
       if (end < start) return t('attractions.validation.endNotBeforeStart')
-      const maxEnd = addDaysStr(start, 7)
+      const maxEnd = addDaysStr(start, MAX_PLAN_DAYS - 1)
       if (end > maxEnd) return t('attractions.validation.endNotBeyond7')
     } else {
       normalizeDays()
       if (!monthPlan.value.month || monthPlan.value.month < 1 || monthPlan.value.month > 12) return t('attractions.validation.monthRange')
-      if (monthPlan.value.days <= 0) return t('attractions.validation.daysPositive')
+      if (monthPlan.value.days <= 0 || monthPlan.value.days > MAX_PLAN_DAYS) return t('attractions.validation.daysPositive')
     }
   }
   if (step === 2) {
@@ -1207,11 +1414,13 @@ const nextStep = () => {
 }
 
 const prevStep = () => {
+  if (isGenerating.value) return
   planStep.value = Math.max(1, planStep.value - 1)
 }
 
 // 点击进度条回到已完成的步骤
 const goToStep = (s) => {
+  if (isGenerating.value) return
   if (s >= 1 && s < planStep.value) {
     planStep.value = s
   }
@@ -1244,54 +1453,87 @@ const validateForm = () => {
   return ''
 }
 
-const getMockPlans = () => {
-  const city = selectedCity.value
-  const cityShown = displayCity(city)
-  return [
-    {
-      title: t('attractions.mockPlans.p1.title', { city: cityShown }),
-      start: t('attractions.mockPlans.p1.start', { city: cityShown }),
-      end: t('attractions.mockPlans.p1.end', { city: cityShown }),
-      transport: t('attractions.mockPlans.transport.metroWalk'),
-      mealsIncluded: false,
-      mealRestaurants: {
-        main: t('attractions.mockPlans.restaurant.localMain'),
-        light: t('attractions.mockPlans.restaurant.popularLight')
-      },
-      spots: [
-        { name: t('attractions.mockPlans.spot.a'), stay: t('attractions.mockPlans.stay.h1_5'), needReservation: false, ticketPrice: '¥0-50' },
-        { name: t('attractions.mockPlans.spot.b'), stay: t('attractions.mockPlans.stay.h2'), needReservation: false, ticketPrice: '¥0' },
-        { name: t('attractions.mockPlans.spot.c'), stay: t('attractions.mockPlans.stay.h2'), needReservation: true, ticketPrice: '¥0-80' }
-      ],
-      highlights: t('attractions.mockPlans.p1.highlights'),
-      notes: t('attractions.mockPlans.p1.notes')
-    },
-    {
-      title: t('attractions.mockPlans.p2.title', { city: cityShown }),
-      start: t('attractions.mockPlans.p2.start', { city: cityShown }),
-      end: t('attractions.mockPlans.p2.end', { city: cityShown }),
-      transport: t('attractions.mockPlans.transport.taxiWalk'),
-      mealsIncluded: true,
-      mealRestaurants: {
-        main: t('attractions.mockPlans.restaurant.signatureMain'),
-        light: t('attractions.mockPlans.restaurant.trendingLight')
-      },
-      spots: [
-        { name: t('attractions.mockPlans.spot.d'), stay: t('attractions.mockPlans.stay.h2'), needReservation: false, ticketPrice: '¥0' },
-        { name: t('attractions.mockPlans.spot.e'), stay: t('attractions.mockPlans.stay.h2_3'), needReservation: false, ticketPrice: '¥0' }
-      ],
-      highlights: t('attractions.mockPlans.p2.highlights'),
-      notes: t('attractions.mockPlans.p2.notes')
-    }
-  ]
+const hideBrokenImage = (event) => {
+  if (event?.target) event.target.style.display = 'none'
 }
 
-const generateItinerariesByDoubao = async (payload) => {
-  const resp = await api.post('/api/doubao/itinerary', payload)
-  if (Array.isArray(resp)) return resp
-  if (resp && Array.isArray(resp.plans)) return resp.plans
-  if (resp && Array.isArray(resp.data?.plans)) return resp.data.plans
-  return []
+const onFeatureImageError = (feature, event) => {
+  if (feature) feature.image = ''
+  hideBrokenImage(event)
+}
+
+const formatPlanTitle = (title) => {
+  const text = String(title || '').trim()
+  if (!text) return ''
+  return text
+    .replace(/\s*(?:[（(【\[]\s*)?方案\s*[一二三四五六七八九十\d]+\s*(?:[)）】\]])?\s*$/u, '')
+    .trim()
+}
+
+const formatBlockTheme = (theme, period) => {
+  const periodToken = '(?:上午|午餐|午后|下午|傍晚|晚上|夜间)'
+  const separator = '(?:\\s*[·•:：\\-|｜]\\s*|\\s+)'
+  const adjacentPrefix = new RegExp(`^${periodToken}(?=${periodToken}${separator})`)
+  const leadingPrefix = new RegExp(`^${periodToken}${separator}`)
+  let text = String(theme || '').trim()
+
+  text = text.replace(adjacentPrefix, '')
+  while (leadingPrefix.test(text)) {
+    text = text.replace(leadingPrefix, '').trimStart()
+  }
+
+  return text || t(`attractions.period.${period}`)
+}
+
+const redirectToLogin = () => {
+  const redirect = router.resolve({
+    path: route.path,
+    query: {
+      ...route.query,
+      view: 'plan',
+      city: selectedCity.value,
+      step: String(planStep.value)
+    }
+  }).fullPath
+  router.push({ path: '/login', query: { redirect } })
+}
+
+const buildTravelInspirationPayload = () => ({
+  timeAnswerMode: timeAnswerMode.value,
+  dateRange: timeAnswerMode.value === 'date' ? { ...dateRange.value } : null,
+  monthPlan: timeAnswerMode.value === 'month' ? { ...monthPlan.value } : null,
+  travelType: travelType.value,
+  withKids: withKids.value,
+  withPets: withPets.value,
+  selectedTags: [...selectedTags.value],
+  customTags: customTags.value.filter((tag) => selectedTags.value.includes(tag)),
+  climatePref: climatePref.value,
+  foodPref: foodPref.value,
+  sceneryPref: sceneryPref.value,
+  activityPref: activityPref.value,
+  envPref: envPref.value,
+  locale: locale.value === 'en' ? 'en-US' : 'zh-CN'
+})
+
+const resolveGenerateErrorMessage = (error) => {
+  const message = String(error?.message || '').trim()
+  if (!message || /network error|failed to fetch|timeout|timed out|网络/i.test(message)) {
+    return t('attractions.generateFailed')
+  }
+  return message
+}
+
+const isUnauthorizedGenerateError = (error) => {
+  const status = Number(
+    error?.response?.status
+    || error?.status
+    || error?.response?.data?.code
+    || error?.code
+  )
+  const message = String(error?.message || '')
+  return status === 401
+    || !storage.get('token')
+    || /登录已过期|请重新登录|unauthorized|invalid token/i.test(message)
 }
 
 const onGenerate = async () => {
@@ -1307,34 +1549,51 @@ const onGenerate = async () => {
 
   isGenerating.value = true
   itineraryPlans.value = []
+  planWarnings.value = []
+  planRequestId.value = ''
   try {
-    const payload = {
-      city: selectedCity.value,
-      timeAnswerMode: timeAnswerMode.value,
-      dateRange: { ...dateRange.value },
-      monthPlan: { ...monthPlan.value },
-      travelType: travelType.value,
-      withKids: withKids.value,
-      withPets: withPets.value,
-      selectedTags: [...selectedTags.value],
-      customTags: [...customTags.value],
-      climatePref: climatePref.value,
-      foodPref: foodPref.value,
-      sceneryPref: sceneryPref.value,
-      activityPref: activityPref.value,
-      envPref: envPref.value
+    let regionId = regionIdMap.value[selectedCity.value]
+    if (regionId === undefined || regionId === null) {
+      await loadRegionDesc()
+      regionId = regionIdMap.value[selectedCity.value]
+    }
+    if (regionId === undefined || regionId === null) {
+      const message = t('attractions.regionNotFound')
+      formError.value = message
+      showToast(message)
+      return
     }
 
-    let plans = []
-    try {
-      plans = await generateItinerariesByDoubao(payload)
-    } catch (e) {
-      plans = []
+    if (!storage.get('token')) {
+      ElMessage.info(t('attractions.loginRequired'))
+      redirectToLogin()
+      return
     }
-    if (!plans.length) plans = getMockPlans()
+
+    const result = await TravelInspirationAPI.generate(
+      regionId,
+      buildTravelInspirationPayload()
+    )
+    const plans = Array.isArray(result?.plans) ? result.plans : []
+    if (!plans.length) throw new Error(t('attractions.noPlans'))
+
     itineraryPlans.value = plans.slice(0, 3)
+    planWarnings.value = Array.isArray(result?.warnings)
+      ? result.warnings.filter((item) => typeof item === 'string' && item.trim())
+      : []
+    planRequestId.value = typeof result?.requestId === 'string' ? result.requestId : ''
     savePlanResult()
     router.push({ path: '/region-explore/attractions', query: { view: 'plan-result', city: selectedCity.value } })
+  } catch (e) {
+    if (isUnauthorizedGenerateError(e)) {
+      ElMessage.info(t('attractions.loginRequired'))
+      redirectToLogin()
+      return
+    }
+    planStep.value = 4
+    const message = resolveGenerateErrorMessage(e)
+    formError.value = message
+    showToast(message)
   } finally {
     isGenerating.value = false
   }
@@ -1379,7 +1638,7 @@ const restorePlanDraft = () => {
     const d = Number(draft.monthPlan.days)
     monthPlan.value = {
       month: Number.isFinite(m) && m >= 1 && m <= 12 ? m : new Date().getMonth() + 1,
-      days: Number.isFinite(d) && d >= 0 ? d : 0
+      days: Number.isFinite(d) && d >= 0 ? Math.min(MAX_PLAN_DAYS, Math.floor(d)) : 0
     }
   }
   if (typeof draft.travelType === 'string') travelType.value = draft.travelType
@@ -1396,16 +1655,33 @@ const restorePlanDraft = () => {
 
 const savePlanResult = () => {
   storage.set(getPlanResultKey(selectedCity.value), {
+    schemaVersion: 2,
     city: selectedCity.value,
+    requestId: planRequestId.value,
     plans: Array.isArray(itineraryPlans.value) ? itineraryPlans.value : [],
+    warnings: Array.isArray(planWarnings.value) ? planWarnings.value : [],
     savedAt: Date.now()
   })
 }
 
 const restorePlanResult = () => {
-  const data = storage.get(getPlanResultKey(selectedCity.value))
-  if (!data || !Array.isArray(data.plans) || !data.plans.length) return
+  const key = getPlanResultKey(selectedCity.value)
+  const data = storage.get(key)
+  const isValid = data
+    && data.schemaVersion === 2
+    && Array.isArray(data.plans)
+    && data.plans.length > 0
+    && data.plans.every((plan) => plan && Array.isArray(plan.blocks))
+  if (!isValid) {
+    if (data) storage.remove(key)
+    itineraryPlans.value = []
+    planWarnings.value = []
+    planRequestId.value = ''
+    return
+  }
   itineraryPlans.value = data.plans
+  planWarnings.value = Array.isArray(data.warnings) ? data.warnings : []
+  planRequestId.value = typeof data.requestId === 'string' ? data.requestId : ''
 }
 
 watch(
@@ -1440,7 +1716,10 @@ watch(
     envPref
   ],
   () => {
-    if (currentView.value === 'plan') savePlanDraft()
+    if (currentView.value === 'plan') {
+      formError.value = ''
+      savePlanDraft()
+    }
   },
   { deep: true }
 )
@@ -1605,11 +1884,108 @@ watch(
   margin-top: 18px;
 }
 
+.feature-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 2px 12px;
+}
+
 .block-title {
   font-size: 16px;
   font-weight: 900;
   color: #023c48;
-  margin: 10px 2px;
+}
+
+.block-subtitle {
+  margin-top: 4px;
+  color: rgba(2, 60, 72, 0.68);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.feature-status {
+  padding: 24px 16px;
+  border-radius: 12px;
+  border: 1px dashed rgba(5, 93, 111, 0.2);
+  background: rgba(255, 255, 255, 0.72);
+  color: rgba(2, 60, 72, 0.72);
+  font-size: 13px;
+  text-align: center;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.feature-card {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(5, 93, 111, 0.13);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 18px rgba(5, 93, 111, 0.07);
+}
+
+.feature-thumb {
+  width: 92px;
+  height: 68px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(4, 144, 165, 0.16), rgba(145, 233, 195, 0.24));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feature-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.feature-mark {
+  color: #056779;
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.feature-copy {
+  min-width: 0;
+}
+
+.feature-title {
+  color: #023c48;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.feature-desc {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  color: rgba(2, 60, 72, 0.72);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .feature-card:hover {
+    border-color: rgba(4, 144, 165, 0.28);
+    box-shadow: 0 10px 24px rgba(5, 93, 111, 0.11);
+  }
 }
 
 .guide-grid {
@@ -1789,18 +2165,18 @@ watch(
  * ========================= */
 
 .plan-shell {
-  max-width: 960px;
+  max-width: 940px;
   margin: 0 auto;
-  border-radius: 20px;
+  border-radius: 18px;
   overflow: hidden;
   background: #ffffff;
-  box-shadow: 0 16px 40px rgba(5, 93, 111, 0.14);
+  box-shadow: 0 14px 34px rgba(5, 93, 111, 0.13);
 }
 
 /* Hero 封面 */
 .plan-hero {
   position: relative;
-  height: 190px;
+  height: 156px;
   overflow: hidden;
 }
 
@@ -1822,25 +2198,25 @@ watch(
   position: relative;
   z-index: 1;
   height: 100%;
-  padding: 24px 26px;
+  padding: 18px 24px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .plan-hero-badge {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   border: 1px solid rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(6px);
   color: #ffffff;
   font-weight: 900;
-  font-size: 17px;
+  font-size: 15px;
   letter-spacing: 0.5px;
 }
 
@@ -1853,7 +2229,7 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .plan-chip {
@@ -1881,12 +2257,12 @@ watch(
 /* 主体：步骤轨 + 内容卡 */
 .plan-body {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 178px minmax(0, 1fr);
   gap: 0;
 }
 
 .plan-rail {
-  padding: 26px 10px 26px 24px;
+  padding: 18px 8px 18px 18px;
   border-right: 1px dashed rgba(5, 93, 111, 0.18);
   display: flex;
   flex-direction: column;
@@ -1896,9 +2272,9 @@ watch(
 .rail-node {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 10px;
   user-select: none;
   transition: background-color 0.2s ease;
 }
@@ -1913,14 +2289,14 @@ watch(
 
 .rail-dot {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 900;
-  font-size: 14px;
+  font-size: 13px;
   color: rgba(2, 60, 72, 0.5);
   background: #ffffff;
   border: 2px solid rgba(5, 93, 111, 0.2);
@@ -1958,8 +2334,8 @@ watch(
 
 .rail-line {
   width: 2px;
-  height: 22px;
-  margin-left: 26px;
+  height: 16px;
+  margin-left: 23px;
   border-radius: 2px;
   background: rgba(5, 93, 111, 0.15);
 }
@@ -1969,7 +2345,37 @@ watch(
 }
 
 .plan-main {
-  padding: 22px 24px 24px;
+  min-width: 0;
+  padding: 12px;
+  background: rgba(238, 249, 249, 0.68);
+}
+
+.plan-stage-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(5, 93, 111, 0.12);
+  background: #ffffff;
+  box-shadow: 0 7px 20px rgba(5, 93, 111, 0.07);
+}
+
+.stage-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.stage-step {
+  color: rgba(2, 60, 72, 0.62);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.stage-name {
+  color: #056779;
+  font-size: 12px;
+  font-weight: 900;
 }
 
 /* 顶部细进度条 */
@@ -1978,14 +2384,14 @@ watch(
   border-radius: 5px;
   background: rgba(5, 93, 111, 0.1);
   overflow: hidden;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .plan-progress-fill {
   height: 100%;
   border-radius: 5px;
   background: linear-gradient(90deg, #06c3b6, #0490a5);
-  transition: width 0.35s ease;
+  transition: width 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .qa-block {
@@ -1998,8 +2404,8 @@ watch(
 .qa-title {
   font-weight: 900;
   color: #023c48;
-  margin-bottom: 14px;
-  font-size: 18px;
+  margin-bottom: 12px;
+  font-size: 17px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2015,8 +2421,8 @@ watch(
 }
 
 .qa-desc {
-  margin-top: -6px;
-  margin-bottom: 12px;
+  margin-top: -5px;
+  margin-bottom: 10px;
   font-size: 13px;
   color: rgba(2, 60, 72, 0.7);
 }
@@ -2031,7 +2437,7 @@ watch(
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 16px 12px;
+    padding: 12px;
     border-right: none;
     border-bottom: 1px dashed rgba(5, 93, 111, 0.18);
     flex-wrap: wrap;
@@ -2049,7 +2455,15 @@ watch(
   }
 
   .plan-hero {
-    height: 160px;
+    height: 144px;
+  }
+
+  .plan-main {
+    padding: 10px;
+  }
+
+  .plan-stage-card {
+    padding: 14px;
   }
 }
 
@@ -2072,6 +2486,70 @@ watch(
   max-width: 100%;
 }
 
+.generation-panel {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 156px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(4, 144, 165, 0.18);
+  background: linear-gradient(135deg, rgba(4, 144, 165, 0.07), rgba(145, 233, 195, 0.12));
+}
+
+.generation-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid rgba(4, 144, 165, 0.18);
+  border-top-color: #0490a5;
+  animation: generation-spin 0.8s linear infinite;
+}
+
+.generation-copy {
+  min-width: 0;
+}
+
+.generation-title {
+  color: #023c48;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+.generation-sub {
+  margin-top: 4px;
+  color: rgba(2, 60, 72, 0.7);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.generation-steps {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.generation-step {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(5, 93, 111, 0.13);
+  transition: background-color 180ms ease;
+}
+
+.generation-step.active {
+  background: #0798a8;
+}
+
+@keyframes generation-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .field-stack {
   display: grid;
   gap: 12px;
@@ -2083,8 +2561,8 @@ watch(
 }
 
 .step-actions {
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px dashed rgba(5, 93, 111, 0.18);
   display: flex;
   justify-content: space-between;
@@ -2399,6 +2877,69 @@ watch(
   padding: 10px 12px;
 }
 
+.plan-warning {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(217, 119, 6, 0.22);
+  color: #92400e;
+  font-size: 13px;
+}
+
+.plan-warning-title {
+  margin-bottom: 4px;
+  font-weight: 900;
+}
+
+.plan-warning-text {
+  line-height: 1.55;
+}
+
+.plan-empty {
+  margin-top: 12px;
+  padding: 18px 14px;
+  border-radius: 12px;
+  background: rgba(2, 60, 72, 0.05);
+  color: rgba(2, 60, 72, 0.72);
+  text-align: center;
+  font-size: 13px;
+}
+
+.plan-summary {
+  margin-bottom: 10px;
+  color: rgba(2, 60, 72, 0.85);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.plan-mood {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.plan-meta-label {
+  color: rgba(2, 60, 72, 0.58);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.plan-mood-chip,
+.keyword-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(4, 144, 165, 0.1);
+  color: #056779;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .plan-kv {
   display: grid;
   grid-template-columns: 70px 1fr;
@@ -2426,10 +2967,151 @@ watch(
   font-size: 13px;
 }
 
+.block-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.block-heading .subblock-title {
+  margin-bottom: 0;
+}
+
+.block-period {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #0798a8;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
 .subblock-text {
   font-size: 13px;
   color: rgba(2, 60, 72, 0.82);
   margin: 4px 0;
+  line-height: 1.65;
+}
+
+.inspiration-poi-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.inspiration-poi {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(2, 60, 72, 0.04);
+}
+
+.inspiration-poi-img {
+  display: block;
+  width: 76px;
+  height: 58px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgba(2, 60, 72, 0.08);
+}
+
+.inspiration-poi-main {
+  min-width: 0;
+}
+
+.inspiration-poi-title {
+  color: #023c48;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.inspiration-poi-desc {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  color: rgba(2, 60, 72, 0.72);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.keyword-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.keyword-label {
+  color: rgba(2, 60, 72, 0.58);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.cantonese-task {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(4, 144, 165, 0.09), rgba(145, 233, 195, 0.14));
+  border: 1px solid rgba(4, 144, 165, 0.16);
+}
+
+.cantonese-task-title {
+  margin-bottom: 6px;
+  color: #023c48;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.cantonese-task-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+  color: rgba(2, 60, 72, 0.82);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.cantonese-task-label {
+  color: rgba(2, 60, 72, 0.58);
+}
+
+.cantonese-task-phrase {
+  color: #056779;
+  font-size: 14px;
+}
+
+.plan-tips {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: rgba(2, 60, 72, 0.76);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.plan-error {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .spot-row {
@@ -3106,6 +3788,48 @@ textarea.booking-input {
 
   .gallery-img {
     height: 120px;
+  }
+}
+
+@media (max-width: 640px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-section-head {
+    align-items: flex-start;
+  }
+
+  .feature-card {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+
+  .feature-thumb {
+    width: 82px;
+  }
+
+  .generation-panel {
+    min-height: 168px;
+    padding: 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  .city-select,
+  .input,
+  .stepper-input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-progress-fill,
+  .generation-step {
+    transition: none;
+  }
+
+  .generation-spinner {
+    animation: none;
   }
 }
 </style>
