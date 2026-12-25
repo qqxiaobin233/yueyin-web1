@@ -27,6 +27,48 @@
       </div>
     </div>
 
+    <section class="pc-recent" aria-labelledby="pc-recent-title">
+      <div class="pc-recent-head">
+        <div>
+          <h2 id="pc-recent-title" class="pc-recent-title">{{ t('personal.recentInspiration.title') }}</h2>
+          <p class="pc-recent-sub">{{ t('personal.recentInspiration.localOnly') }}</p>
+        </div>
+        <div class="pc-recent-actions">
+          <button class="pc-recent-action" type="button" @click="openCollects">
+            {{ t('personal.recentInspiration.collectEntry') }} · {{ collects.length }}
+          </button>
+          <button class="pc-recent-action primary" type="button" @click="goAttractions">
+            {{ t('personal.recentInspiration.goExplore') }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="recentInspirations.length" class="pc-recent-list">
+        <button
+          v-for="item in recentInspirations"
+          :key="item.key"
+          class="pc-recent-card"
+          type="button"
+          @click="openRecentInspiration(item)"
+        >
+          <span class="pc-recent-city">{{ item.city }}</span>
+          <span class="pc-recent-card-title">{{ item.title || t('personal.recentInspiration.untitled') }}</span>
+          <span class="pc-recent-meta">
+            {{ t('personal.recentInspiration.planCount', { count: item.planCount }) }}
+            <template v-if="item.savedAt"> · {{ formatTime(new Date(item.savedAt)) }}</template>
+          </span>
+        </button>
+      </div>
+
+      <div v-else class="pc-recent-empty">
+        <div class="pc-recent-empty-title">{{ t('personal.recentInspiration.empty') }}</div>
+        <div class="pc-recent-empty-text">{{ t('personal.recentInspiration.emptyHint') }}</div>
+        <button class="pc-recent-empty-btn" type="button" @click="goAttractions">
+          {{ t('personal.recentInspiration.goExplore') }}
+        </button>
+      </div>
+    </section>
+
     <!-- 标签页 -->
     <div class="pc-tabs">
       <button
@@ -182,6 +224,7 @@ const activeTab = ref('likes')
 const likes = ref([])
 const collects = ref([])
 const bookings = ref([])
+const recentInspirations = ref([])
 
 const detailVisible = ref(false)
 const detailNews = ref(null)
@@ -261,6 +304,35 @@ const formatTime = (timeStr) => {
   if (Number.isNaN(d.getTime())) return String(timeStr)
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+// 最近灵感只读取本设备现有结果缓存，不伪装成跨设备服务端历史
+const recentInspirationPrefix = 'region-attractions:plan-result:'
+const loadRecentInspirations = () => {
+  const items = []
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index)
+      if (!key || !key.startsWith(recentInspirationPrefix)) continue
+      const data = storage.get(key)
+      if (!data || data.schemaVersion !== 2 || !Array.isArray(data.plans) || !data.plans.length) continue
+      const firstPlan = data.plans[0] || {}
+      const city = String(data.city || key.slice(recentInspirationPrefix.length) || '').trim()
+      if (!city) continue
+      items.push({
+        key,
+        city,
+        title: typeof firstPlan.title === 'string' ? firstPlan.title.trim() : '',
+        planCount: data.plans.length,
+        savedAt: Number(data.savedAt) || 0
+      })
+    }
+  } catch (e) {
+    console.warn('读取本设备最近灵感失败:', e)
+  }
+  recentInspirations.value = items
+    .sort((a, b) => b.savedAt - a.savedAt)
+    .slice(0, 3)
 }
 
 // ============ 文章详情弹窗（完整内容 + 点赞收藏与旅游攻略同步） ============
@@ -421,6 +493,16 @@ const cancelBooking = async (b) => {
 
 const goNews = () => router.push('/region-explore/news')
 const goAttractions = () => router.push('/region-explore/attractions')
+const openRecentInspiration = (item) => {
+  if (!item?.city) return
+  router.push({
+    path: '/region-explore/attractions',
+    query: { view: 'plan-result', city: item.city }
+  })
+}
+const openCollects = () => {
+  activeTab.value = 'collects'
+}
 
 // ============ 个人资料编辑 ============
 const avatarUrl = ref('/images/avatar.png')
@@ -514,6 +596,7 @@ watch(locale, () => {
 
 onMounted(() => {
   refreshLocalUser()
+  loadRecentInspirations()
   loadData()
   // 用后端最新资料校正本地缓存（防止改过资料后本地仍是旧值）
   PersonalAPI.getProfile().then((p) => {
@@ -553,6 +636,151 @@ onMounted(() => {
   background: linear-gradient(135deg, #0490a5 0%, #06c3b6 100%);
   color: #ffffff;
   box-shadow: 0 14px 32px rgba(4, 144, 165, 0.24);
+}
+
+.pc-recent {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(5, 93, 111, 0.1);
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(5, 93, 111, 0.08);
+}
+
+.pc-recent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pc-recent-title {
+  margin: 0;
+  color: #023c48;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.pc-recent-sub {
+  margin: 4px 0 0;
+  color: rgba(2, 60, 72, 0.62);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pc-recent-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pc-recent-action {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(5, 93, 111, 0.18);
+  background: #ffffff;
+  color: #055d6f;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pc-recent-action.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #0490a5, #06c3b6);
+  color: #ffffff;
+}
+
+.pc-recent-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pc-recent-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(5, 93, 111, 0.12);
+  background: #fbfefe;
+  color: #055d6f;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pc-recent-card:hover {
+  border-color: rgba(4, 144, 165, 0.35);
+  box-shadow: 0 7px 18px rgba(5, 93, 111, 0.09);
+}
+
+.pc-recent-city {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(4, 144, 165, 0.1);
+  color: #056779;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pc-recent-card-title {
+  width: 100%;
+  overflow: hidden;
+  color: #023c48;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-recent-meta {
+  color: rgba(2, 60, 72, 0.58);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.pc-recent-empty {
+  margin-top: 14px;
+  padding: 18px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(5, 93, 111, 0.2);
+  background: rgba(238, 249, 249, 0.62);
+  text-align: center;
+}
+
+.pc-recent-empty-title {
+  color: #023c48;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pc-recent-empty-text {
+  margin-top: 4px;
+  color: rgba(2, 60, 72, 0.62);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.pc-recent-empty-btn {
+  margin-top: 10px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: none;
+  background: #0490a5;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .pc-user {
@@ -1083,6 +1311,14 @@ onMounted(() => {
 
   .pc-open {
     display: none;
+  }
+
+  .pc-recent-head {
+    flex-direction: column;
+  }
+
+  .pc-recent-list {
+    grid-template-columns: 1fr;
   }
 }
 </style>

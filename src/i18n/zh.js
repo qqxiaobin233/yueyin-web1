@@ -701,6 +701,16 @@ export default {
       collects: '文章收藏',
       bookings: '景点预约'
     },
+    recentInspiration: {
+      title: '最近灵感',
+      localOnly: '仅保存在本设备，不会跨设备同步',
+      collectEntry: '我的收藏',
+      planCount: '{count} 套方案',
+      goExplore: '去探索',
+      empty: '这台设备还没有生成记录',
+      emptyHint: '去热门景点完成一次个性定制，结果会保存在这里。',
+      untitled: '粤游灵感方案'
+    },
     loading: '加载中…',
     goNews: '去旅游攻略看看',
     goAttractions: '去热门景点预约',

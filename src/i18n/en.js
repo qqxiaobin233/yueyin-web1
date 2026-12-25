@@ -700,6 +700,16 @@ export default {
       collects: 'Saved articles',
       bookings: 'Bookings'
     },
+    recentInspiration: {
+      title: 'Recent inspiration',
+      localOnly: 'Stored only on this device and not synced across devices',
+      collectEntry: 'My favorites',
+      planCount: '{count} plan(s)',
+      goExplore: 'Explore',
+      empty: 'No inspiration generated on this device yet',
+      emptyHint: 'Create a personalized plan from Popular Attractions and it will appear here.',
+      untitled: 'Travel inspiration plan'
+    },
     loading: 'Loading…',
     goNews: 'Browse travel guides',
     goAttractions: 'Book attractions',

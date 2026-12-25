@@ -1538,12 +1538,18 @@ const isUnauthorizedGenerateError = (error) => {
 
 const onGenerate = async () => {
   formError.value = ''
-  savePlanDraft()
 
   const err = validateForm()
   if (err) {
     formError.value = err
     showToast(err)
+    return
+  }
+
+  savePlanDraft()
+  if (!storage.get('token')) {
+    ElMessage.info(t('attractions.loginRequired'))
+    redirectToLogin()
     return
   }
 
@@ -1561,12 +1567,6 @@ const onGenerate = async () => {
       const message = t('attractions.regionNotFound')
       formError.value = message
       showToast(message)
-      return
-    }
-
-    if (!storage.get('token')) {
-      ElMessage.info(t('attractions.loginRequired'))
-      redirectToLogin()
       return
     }
 

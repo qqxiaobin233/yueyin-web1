@@ -51,13 +51,13 @@ const routes = [
         path: '/personal-center',
         name: 'PersonalCenter',
         component: PersonalCenter,
-        meta: { title: '个人中心' }
+        meta: { title: '个人中心', requiresAuth: true }
       },
       {
         path: '/chat',
         name: 'Chat',
         component: Chat,
-        meta: { title: '聊天' }
+        meta: { title: '聊天', requiresAuth: true }
       },
       {
         path: '/study',
@@ -180,14 +180,25 @@ const router = createRouter({
   routes
 })
 
-// 免登录白名单
-const publicPaths = ['/login', '/register']
+// 免登录白名单：地区探索为公开浏览内容，其余路由默认需要登录
+const publicPaths = [
+  '/login',
+  '/register',
+  '/region-explore',
+  '/region-explore/intro',
+  '/region-explore/news',
+  '/region-explore/attractions'
+]
 
-// 路由守卫 - 未登录强制跳转登录页；已登录访问登录/注册页时回到站内
+const isPublicRoute = (path) =>
+  publicPaths.includes(path) || /^\/region-detail(?:\/[^/]+)?\/?$/.test(path)
+
+// 路由守卫：公开内容匿名可读，个人能力与未列入白名单的页面仍要求登录
 router.beforeEach((to, from, next) => {
   const token = storage.get('token')
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
 
-  if (!token && !publicPaths.includes(to.path)) {
+  if (!token && (requiresAuth || !isPublicRoute(to.path))) {
     next({ path: '/login', query: { redirect: to.fullPath } })
     return
   }
