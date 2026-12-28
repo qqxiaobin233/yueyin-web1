@@ -180,10 +180,12 @@ const router = createRouter({
   routes
 })
 
+// 仅游客可访问的页面：已登录访问时返回站内
+const guestOnlyPaths = ['/login', '/register']
+
 // 免登录白名单：地区探索为公开浏览内容，其余路由默认需要登录
 const publicPaths = [
-  '/login',
-  '/register',
+  ...guestOnlyPaths,
   '/region-explore',
   '/region-explore/intro',
   '/region-explore/news',
@@ -203,7 +205,7 @@ router.beforeEach((to, from, next) => {
     return
   }
 
-  if (token && publicPaths.includes(to.path)) {
+  if (token && guestOnlyPaths.includes(to.path)) {
     next('/')
     return
   }

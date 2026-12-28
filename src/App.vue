@@ -37,6 +37,11 @@ html {
   }
 }
 
+/* html 基准字号为 100px（rem 适配），Element Plus 弹窗继承后会把 header/footer 行盒撑高 */
+.el-dialog {
+  font-size: 14px;
+}
+
 /* 通用工具类 */
 .text-center {
   text-align: center;

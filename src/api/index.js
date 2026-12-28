@@ -169,6 +169,14 @@ export const AuthAPI = {
 
   async login(payload) {
     return request('/api/auth/login', 'POST', payload)
+  },
+
+  async requestPasswordReset(payload) {
+    return request('/api/auth/password-reset/request', 'POST', payload)
+  },
+
+  async confirmPasswordReset(payload) {
+    return request('/api/auth/password-reset/confirm', 'POST', payload)
   }
 }
 
@@ -199,6 +207,13 @@ export const RegionAPI = {
 
   async guide(regionName) {
     return request(`/api/regions/${encodeURIComponent(regionName)}/guide`)
+  }
+}
+
+// 粤游灵感相关
+export const TravelInspirationAPI = {
+  async generate(regionId, payload) {
+    return request(`/api/regions/${regionId}/travel-inspirations/generate`, 'POST', payload)
   }
 }
 

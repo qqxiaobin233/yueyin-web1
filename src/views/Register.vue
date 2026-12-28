@@ -10,27 +10,34 @@
 
     <div class="auth-card">
 
+      <form class="auth-form" novalidate @submit.prevent="onRegister">
       <div class="grid">
         <div class="form-group">
-          <div class="label">{{ t('auth.register.firstName') }}</div>
+          <label class="label" for="register-first-name">{{ t('auth.register.firstName') }}</label>
           <input
+            id="register-first-name"
             v-model.trim="firstName"
+            name="firstName"
             class="input"
             :class="{ invalid: !!errors.firstName }"
             type="text"
             :placeholder="t('auth.register.firstNamePlaceholder')"
+            autocomplete="given-name"
             @blur="validateField('firstName')"
           />
           <div v-if="errors.firstName" class="error-text">{{ errors.firstName }}</div>
         </div>
         <div class="form-group">
-          <div class="label">{{ t('auth.register.lastName') }}</div>
+          <label class="label" for="register-last-name">{{ t('auth.register.lastName') }}</label>
           <input
+            id="register-last-name"
             v-model.trim="lastName"
+            name="lastName"
             class="input"
             :class="{ invalid: !!errors.lastName }"
             type="text"
             :placeholder="t('auth.register.lastNamePlaceholder')"
+            autocomplete="family-name"
             @blur="validateField('lastName')"
           />
           <div v-if="errors.lastName" class="error-text">{{ errors.lastName }}</div>
@@ -38,41 +45,70 @@
       </div>
 
       <div class="form-group">
-        <div class="label">{{ t('auth.register.email') }}</div>
+        <label class="label" for="register-email">{{ t('auth.register.email') }}</label>
         <input
+          id="register-email"
           v-model.trim="email"
+          name="email"
           class="input"
           :class="{ invalid: !!errors.email }"
           type="email"
           :placeholder="t('auth.register.emailPlaceholder')"
+          autocomplete="email"
           @blur="validateField('email')"
         />
         <div v-if="errors.email" class="error-text">{{ errors.email }}</div>
       </div>
 
       <div class="form-group">
-        <div class="label">{{ t('auth.register.password') }}</div>
-        <input
-          v-model="password"
-          class="input"
-          :class="{ invalid: !!errors.password }"
-          type="password"
-          :placeholder="t('auth.register.passwordPlaceholder')"
-          @blur="validateField('password')"
-        />
+        <label class="label" for="register-password">{{ t('auth.register.password') }}</label>
+        <div class="password-field">
+          <input
+            id="register-password"
+            v-model="password"
+            name="new-password"
+            class="input password-input"
+            :class="{ invalid: !!errors.password }"
+            :type="showPassword ? 'text' : 'password'"
+            :placeholder="t('auth.register.passwordPlaceholder')"
+            autocomplete="new-password"
+            @blur="validateField('password')"
+          />
+          <button
+            class="password-toggle"
+            type="button"
+            :aria-label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
+            @click="showPassword = !showPassword"
+          >
+            <el-icon><Hide v-if="showPassword" /><View v-else /></el-icon>
+          </button>
+        </div>
         <div v-if="errors.password" class="error-text">{{ errors.password }}</div>
       </div>
 
       <div class="form-group">
-        <div class="label">{{ t('auth.register.confirm') }}</div>
-        <input
-          v-model="confirm"
-          class="input"
-          :class="{ invalid: !!errors.confirm }"
-          type="password"
-          :placeholder="t('auth.register.confirmPlaceholder')"
-          @blur="validateField('confirm')"
-        />
+        <label class="label" for="register-confirm-password">{{ t('auth.register.confirm') }}</label>
+        <div class="password-field">
+          <input
+            id="register-confirm-password"
+            v-model="confirm"
+            name="confirm-password"
+            class="input password-input"
+            :class="{ invalid: !!errors.confirm }"
+            :type="showConfirmPassword ? 'text' : 'password'"
+            :placeholder="t('auth.register.confirmPlaceholder')"
+            autocomplete="new-password"
+            @blur="validateField('confirm')"
+          />
+          <button
+            class="password-toggle"
+            type="button"
+            :aria-label="t(showConfirmPassword ? 'auth.hidePassword' : 'auth.showPassword')"
+            @click="showConfirmPassword = !showConfirmPassword"
+          >
+            <el-icon><Hide v-if="showConfirmPassword" /><View v-else /></el-icon>
+          </button>
+        </div>
         <div v-if="errors.confirm" class="error-text">{{ errors.confirm }}</div>
       </div>
 
@@ -82,9 +118,10 @@
       </div>
       <div v-if="errors.agreed" class="error-text">{{ errors.agreed }}</div>
 
-      <button class="primary" type="button" :disabled="loading || !canSubmit" @click="onRegister">
+      <button class="primary" type="submit" :disabled="loading || !canSubmit">
         {{ loading ? t('auth.register.submitting') : t('auth.register.submit') }}
       </button>
+      </form>
 
       <div class="footer">
         <span class="hint">{{ t('auth.register.hasAccount') }}</span>
@@ -118,6 +155,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
+import { Hide, View } from '@element-plus/icons-vue'
 import { AuthAPI } from '@/api/index'
 import { storage } from '@/utils/storage'
 import { setLocale } from '@/i18n'
@@ -136,7 +174,9 @@ const lastName = ref('')
 const email = ref('')
 const password = ref('')
 const confirm = ref('')
-const agreed = ref(true)
+const showPassword = ref(false)
+const showConfirmPassword = ref(false)
+const agreed = ref(false)
 const loading = ref(false)
 const policyVisible = ref(false)
 const policyType = ref('terms')
@@ -243,7 +283,7 @@ const goLogin = () => {
 }
 
 const onRegister = async () => {
-  if (!validateAll()) return
+  if (!validateAll() || loading.value) return
 
   loading.value = true
   try {
@@ -377,6 +417,35 @@ const onRegister = async () => {
   background: #ffffff;
 }
 
+.password-field {
+  position: relative;
+}
+
+.password-input {
+  padding-right: 42px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 34px;
+  height: 30px;
+  transform: translateY(-50%);
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #555;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-toggle:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
 .input.invalid {
   border-color: #ff4d4f;
   box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.15);
@@ -385,6 +454,12 @@ const onRegister = async () => {
 .input:focus {
   border-color: #2ee6a6;
   box-shadow: 0 0 0 3px rgba(46, 230, 166, 0.18);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #0490a5;
+  outline-offset: 2px;
 }
 
 .error-text {
@@ -510,5 +585,11 @@ const onRegister = async () => {
 .primary:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
 }
 </style>
