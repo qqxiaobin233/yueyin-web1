@@ -76,16 +76,10 @@
         <div v-if="errors.confirm" class="error-text">{{ errors.confirm }}</div>
       </div>
 
-      <div class="tips">
-        <div class="hint">{{ t('auth.register.tipsTitle') }}</div>
-        <div class="hint">{{ t('auth.register.tipsLen') }}</div>
-        <div class="hint">{{ t('auth.register.tipsRule') }}</div>
+      <div class="agree">
+        <input id="agree-checkbox" v-model="agreed" type="checkbox" @change="validateField('agreed')" />
+        <label class="hint agree-text" for="agree-checkbox">{{ t('auth.register.agreePrefix') }}<button class="link inline-link" type="button" @click.prevent.stop="openPolicy('terms')">{{ t('auth.register.termsLink') }}</button>{{ t('auth.register.agreeAnd') }}<span class="agree-tail"><button class="link inline-link" type="button" @click.prevent.stop="openPolicy('privacy')">{{ t('auth.register.privacyLink') }}</button>{{ t('auth.register.agreeSuffix') }}</span></label>
       </div>
-
-      <label class="agree">
-        <input v-model="agreed" type="checkbox" @change="validateField('agreed')" />
-        <span class="hint">{{ t('auth.register.agree') }}</span>
-      </label>
       <div v-if="errors.agreed" class="error-text">{{ errors.agreed }}</div>
 
       <button class="primary" type="button" :disabled="loading || !canSubmit" @click="onRegister">
@@ -97,6 +91,25 @@
         <button class="link" type="button" @click="goLogin">{{ t('auth.register.toLogin') }}</button>
       </div>
     </div>
+
+    <el-dialog
+      v-model="policyVisible"
+      :title="policyTitle"
+      width="min(560px, 92vw)"
+      append-to-body
+      class="policy-dialog"
+    >
+      <div class="policy-meta">{{ t('auth.legal.updatedAt') }}</div>
+      <div class="policy-content">
+        <section v-for="(item, index) in policySections" :key="index" class="policy-section">
+          <div class="policy-heading">{{ item.heading }}</div>
+          <p class="policy-body">{{ item.body }}</p>
+        </section>
+      </div>
+      <template #footer>
+        <button class="policy-confirm" type="button" @click="policyVisible = false">{{ t('auth.legal.close') }}</button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -111,7 +124,7 @@ import { setLocale } from '@/i18n'
 
 const router = useRouter()
 
-const { t, locale } = useI18n()
+const { t, tm, locale } = useI18n()
 
 const toggleLang = () => {
   const next = locale.value === 'zh' ? 'en' : 'zh'
@@ -125,6 +138,24 @@ const password = ref('')
 const confirm = ref('')
 const agreed = ref(true)
 const loading = ref(false)
+const policyVisible = ref(false)
+const policyType = ref('terms')
+
+const policyTitle = computed(() =>
+  policyType.value === 'terms' ? t('auth.legal.termsTitle') : t('auth.legal.privacyTitle')
+)
+
+const policySections = computed(() => {
+  // 依赖 locale，切换语言时弹窗内容同步刷新
+  const currentLocale = locale.value
+  if (!currentLocale) return []
+  return policyType.value === 'terms' ? tm('auth.legal.terms') : tm('auth.legal.privacy')
+})
+
+const openPolicy = (type) => {
+  policyType.value = type
+  policyVisible.value = true
+}
 
 const errors = ref({
   firstName: '',
@@ -384,20 +415,84 @@ const onRegister = async () => {
   font-size: 15px;
 }
 
-.tips {
-  margin: 6px 0 10px;
-}
-
 .agree {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 0 12px;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 0;
+}
+
+.agree input {
+  margin-top: 3px;
+}
+
+.agree-text {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.agree-tail {
+  white-space: nowrap;
+}
+
+.inline-link {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.policy-meta {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 12px;
+}
+
+.policy-content {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.policy-section {
+  margin-bottom: 14px;
+}
+
+.policy-heading {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f1f1f;
+  margin-bottom: 4px;
+}
+
+.policy-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #555;
+  white-space: pre-wrap;
+}
+
+.policy-confirm {
+  height: 36px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 6px;
+  background: #2ee6a6;
+  color: #000;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .primary {
+  display: block;
   width: 100%;
   height: 56px;
+  margin: 14px 0 0;
   border: none;
   border-radius: 8px;
   background: #bff6e6;

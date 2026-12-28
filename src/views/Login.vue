@@ -23,6 +23,7 @@
           type="email"
           :placeholder="t('auth.login.emailPlaceholder')"
           autocomplete="email"
+          @keyup.enter="onLogin"
         />
       </div>
 
@@ -34,6 +35,7 @@
           type="password"
           :placeholder="t('auth.login.passwordPlaceholder')"
           autocomplete="current-password"
+          @keyup.enter="onLogin"
         />
       </div>
 
@@ -81,7 +83,7 @@ const goRegister = () => {
 }
 
 const onLogin = async () => {
-  if (!canSubmit.value) return
+  if (!canSubmit.value || loading.value) return
 
   loading.value = true
   try {

@@ -39,13 +39,14 @@ export default {
       email: 'Email',
       emailPlaceholder: 'Enter your email address',
       password: 'Password',
-      passwordPlaceholder: 'Create a password',
+      passwordPlaceholder: '8-64 characters, letters and numbers',
       confirm: 'Confirm password',
       confirmPlaceholder: 'Confirm password',
-      tipsTitle: 'Your password must include:',
-      tipsLen: '8 to 64 characters',
-      tipsRule: 'At least one letter and one number',
-      agree: 'By signing up, you agree to the Terms and Privacy Policy.',
+      agreePrefix: 'By signing up, you agree to the ',
+      termsLink: 'Terms of Service',
+      agreeAnd: ' and ',
+      privacyLink: 'Privacy Policy',
+      agreeSuffix: '.',
       submit: 'Continue',
       submitting: 'Submitting...',
       ok: 'Signed up',
@@ -62,6 +63,76 @@ export default {
         confirmMismatch: 'Passwords do not match',
         agreeRequired: 'Please accept the Terms and Privacy Policy'
       }
+    },
+    legal: {
+      termsTitle: 'Terms of Service',
+      privacyTitle: 'Privacy Policy',
+      updatedAt: 'Last updated: December 28, 2026',
+      close: 'Got it',
+      terms: [
+        {
+          heading: '1. About the Service',
+          body: 'Talking C (the "Platform") is an online platform for Cantonese learning and cultural exploration in the Guangdong-Hong Kong-Macao Greater Bay Area. It provides region exploration, travel guides, popular attractions, AI chat, Cantonese pronunciation tests, learning content, AI travel inspiration plans, the shop and membership services. By registering for or using the Platform, you confirm that you have read and agreed to these Terms.'
+        },
+        {
+          heading: '2. Account Registration and Use',
+          body: 'You should register with a true and accurate email address and keep your account and password safe. You may not lend, transfer or provide your account to others. Losses caused by your failure to safeguard your account are your own responsibility. If you find your account has been misused, please contact us promptly.'
+        },
+        {
+          heading: '3. User Conduct',
+          body: 'You must comply with the laws and regulations of the People\'s Republic of China when using the Platform. You may not post illegal or infringing content, disrupt platform order, abuse interfaces, register accounts in bulk, scrape data, attack the system, or use AI services to generate illegal, false or infringing content.'
+        },
+        {
+          heading: '4. Content and Intellectual Property',
+          body: 'The interface, text, images, audio, courses, question banks and software provided by the Platform are owned by the Platform or relevant rights holders and may not be copied, distributed or used commercially without permission. AI-generated content such as AI chat and travel inspiration is for reference only and does not constitute travel, consumption or medical advice. Opening hours, reservation methods, ticket prices and transport information are subject to official channels.'
+        },
+        {
+          heading: '5. Membership and Paid Services',
+          body: 'Some features or content may require membership or payment. The specific benefits, prices and service periods are subject to the purchase page. Unless otherwise required by law or stated by the Platform, activated virtual services are non-refundable and non-transferable.'
+        },
+        {
+          heading: '6. Service Changes, Interruption and Disclaimer',
+          body: 'The Platform may suspend or interrupt some services due to system maintenance, upgrades, third-party service failures or force majeure, and will notify users reasonably in advance where possible. We strive to keep the service stable and content accurate, but we are not liable for losses caused by network failures, third-party services or AI generation errors beyond the scope required by law.'
+        },
+        {
+          heading: '7. Breach Handling and Updates',
+          body: 'If you violate these Terms, the Platform may issue warnings, restrict features, remove content, suspend or terminate your account as appropriate. We may update these Terms based on business or legal changes. Updated Terms will be published on this page, and continued use constitutes acceptance of the updated Terms.'
+        }
+      ],
+      privacy: [
+        {
+          heading: '1. Information We Collect',
+          body: 'To provide account, learning, chat, inspiration generation and shop services, we collect information you provide (such as your first name, last name, email and password at registration) and information generated during use (such as learning records, AI chat and inspiration request content, likes and favorites, orders and shipping addresses). We also collect necessary device and log information to keep the service secure and troubleshoot issues.'
+        },
+        {
+          heading: '2. How We Use Information',
+          body: 'We use the collected information to provide and maintain your account and features, save your learning and usage records, generate travel inspiration plans, improve product experience, conduct security and anti-abuse checks, and send service notifications with your consent. We do not use your personal information for purposes unrelated to the Service.'
+        },
+        {
+          heading: '3. Storage and Protection',
+          body: 'Your information is stored on servers located in the People\'s Republic of China. We take reasonable measures such as encrypted transmission, encrypted password storage and access control to protect your information. We retain your information only for the period necessary to fulfill the service purposes and as required by laws and regulations.'
+        },
+        {
+          heading: '4. Sharing and Disclosure',
+          body: 'We do not sell your personal information to any third party. To provide certain features, we may share the minimum information necessary with cloud storage, speech recognition and synthesis, AI model, payment and logistics partners, and require them to keep it confidential. We may disclose information as required by law or by judicial authorities.'
+        },
+        {
+          heading: '5. Third-Party Services',
+          body: 'Features such as AI chat and travel inspiration call third-party AI model services to process the text you submit. Voice features may call speech recognition or synthesis services, and files such as images may be stored in cloud object storage. Third-party services only process content necessary for the corresponding feature, and their own policies apply.'
+        },
+        {
+          heading: '6. Your Rights',
+          body: 'You have the right to access, correct or delete your personal information, withdraw your consent, or apply to cancel your account through the personal center or our contact channels. After cancellation we will delete or anonymize your personal information unless otherwise required by law.'
+        },
+        {
+          heading: '7. Cookies, Local Storage and Minors',
+          body: 'To keep you signed in, remember your language preference and save trip drafts, we store necessary tokens and configuration in your browser\'s local storage. You can remove this information by clearing your browser data. Minors under the age of 14 should use the Platform with the consent and guidance of their guardians.'
+        },
+        {
+          heading: '8. Updates and Contact Us',
+          body: 'We may update this Privacy Policy based on business or legal changes, and updates will be published on this page. If you have any questions, comments or complaints about this Privacy Policy or personal information protection, please contact us through the channels published on the Platform, and we will reply within a reasonable period.'
+        }
+      ]
     }
   },
   app: {
@@ -82,7 +153,8 @@ export default {
     pronunciation: 'Pronunciation',
     cantoneseLearning: 'Learn',
     profile: 'Profile',
-    personalCenter: 'Personal Center'
+    personalCenter: 'Personal Center',
+    loginRequired: 'Please sign in to use this feature'
   },
   vip: {
     title: 'VIP',

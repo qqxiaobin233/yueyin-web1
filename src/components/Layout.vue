@@ -131,6 +131,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
 import {
   House,
   MapLocation,
@@ -304,7 +305,14 @@ const isSubActive = (path) => {
 }
 
 const navigateTo = (path) => {
-  router.push(path)
+  const token = storage.get('token')
+  const requiresAuth = router.resolve(path).matched.some((record) => record.meta.requiresAuth)
+  if (!token && requiresAuth) {
+    ElMessage.info(t('nav.loginRequired'))
+    router.push({ path: '/login', query: { redirect: path } })
+  } else {
+    router.push(path)
+  }
   if (isMobile.value) {
     closeSidebar()
   }
