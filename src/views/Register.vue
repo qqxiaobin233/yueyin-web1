@@ -152,7 +152,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Hide, View } from '@element-plus/icons-vue'
@@ -161,6 +161,7 @@ import { storage } from '@/utils/storage'
 import { setLocale } from '@/i18n'
 
 const router = useRouter()
+const route = useRoute()
 
 const { t, tm, locale } = useI18n()
 
@@ -171,7 +172,7 @@ const toggleLang = () => {
 
 const firstName = ref('')
 const lastName = ref('')
-const email = ref('')
+const email = ref(typeof route.query.email === 'string' ? route.query.email.trim() : '')
 const password = ref('')
 const confirm = ref('')
 const showPassword = ref(false)

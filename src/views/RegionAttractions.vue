@@ -338,6 +338,17 @@
             <!-- Step 4：偏好设置 + 生成 -->
             <div v-else class="qa-block">
               <div class="qa-title">{{ t('attractions.step4.title') }}</div>
+              <div
+                v-if="inspirationQuota"
+                class="inspiration-quota"
+                :class="{ exhausted: inspirationQuotaExhausted }"
+              >
+                <span>{{ t('attractions.quotaRemaining', {
+                  remaining: inspirationQuota.inspirationRemaining,
+                  limit: inspirationQuota.inspirationLimit
+                }) }}</span>
+                <span v-if="inspirationQuotaExhausted">{{ t('attractions.quotaExhausted') }}</span>
+              </div>
               <div class="pref-grid">
                 <div class="pref-item">
                   <div class="pref-label">{{ t('attractions.step4.climate') }}</div>
@@ -407,11 +418,15 @@
                   v-else
                   class="primary-btn big"
                   type="button"
-                  :disabled="isGenerating"
+                  :disabled="isGenerating || inspirationQuotaExhausted"
                   :aria-busy="isGenerating"
                   @click="onGenerate"
                 >
-                  {{ isGenerating ? t('attractions.generating') : `✨ ${t('attractions.generate')}` }}
+                  {{ isGenerating
+                    ? t('attractions.generating')
+                    : inspirationQuotaExhausted
+                      ? t('attractions.quotaExhausted')
+                      : `✨ ${t('attractions.generate')}` }}
                 </button>
               </div>
             </div>
@@ -684,7 +699,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { AssetAPI, AttractionAPI, PersonalAPI, RegionAPI, TravelInspirationAPI } from '@/api'
+import { AssetAPI, AttractionAPI, PersonalAPI, RegionAPI, TravelInspirationAPI, UserAPI } from '@/api'
 import { storage } from '@/utils/storage'
 
 // 说明：
@@ -801,6 +816,7 @@ const getManagedImg = (city, kind, fallback) =>
 onMounted(() => {
   loadAttractionImages()
   loadRegionDesc().then(() => loadRegionFeatures())
+  loadInspirationQuota()
 })
 const getCityShortDesc = (city) => {
   // 优先使用后台「地区管理」维护的地区描述
@@ -1325,6 +1341,22 @@ const envPref = ref('moderate')
 const formError = ref('')
 const toastMsg = ref('')
 const isGenerating = ref(false)
+const inspirationQuota = ref(null)
+const inspirationQuotaExhausted = computed(() =>
+  !!inspirationQuota.value && Number(inspirationQuota.value.inspirationRemaining) <= 0
+)
+
+const loadInspirationQuota = async () => {
+  if (!storage.get('token')) {
+    inspirationQuota.value = null
+    return
+  }
+  try {
+    inspirationQuota.value = await UserAPI.getAiQuota()
+  } catch (e) {
+    inspirationQuota.value = null
+  }
+}
 const itineraryPlans = ref([])
 const planWarnings = ref([])
 const planRequestId = ref('')
@@ -1552,6 +1584,12 @@ const onGenerate = async () => {
     redirectToLogin()
     return
   }
+  if (inspirationQuotaExhausted.value) {
+    const message = t('attractions.quotaExhausted')
+    formError.value = message
+    showToast(message)
+    return
+  }
 
   isGenerating.value = true
   itineraryPlans.value = []
@@ -1596,6 +1634,7 @@ const onGenerate = async () => {
     showToast(message)
   } finally {
     isGenerating.value = false
+    loadInspirationQuota()
   }
 }
 
@@ -3101,6 +3140,27 @@ watch(
   color: rgba(2, 60, 72, 0.76);
   font-size: 12px;
   line-height: 1.65;
+}
+
+.inspiration-quota {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 11px;
+  border: 1px solid rgba(4, 144, 165, 0.2);
+  border-radius: 10px;
+  background: rgba(4, 144, 165, 0.06);
+  color: #075766;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.inspiration-quota.exhausted {
+  border-color: rgba(180, 105, 20, 0.28);
+  background: rgba(245, 159, 0, 0.1);
+  color: #8a500f;
 }
 
 .plan-error {

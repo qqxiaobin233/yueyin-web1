@@ -40,6 +40,7 @@ export default {
       resendIn: 'Resend in {seconds}s',
       newPassword: 'New password',
       newPasswordPlaceholder: '8-64 characters, letters and numbers',
+      newPasswordHint: 'Use 8-64 characters with at least one letter and one number',
       confirmPassword: 'Confirm new password',
       confirmPasswordPlaceholder: 'Enter the new password again',
       confirmReset: 'Reset password',
@@ -258,6 +259,8 @@ export default {
   },
   chat: {
     title: 'Cantonese Assistant',
+    quotaRemaining: '{remaining}/{limit} chats left today',
+    quotaExhausted: 'Today\'s chat quota is used up. Please return tomorrow.',
     topicLabel: 'Topic:',
     collapse: 'Collapse',
     expand: 'Expand',
@@ -405,6 +408,8 @@ export default {
   attractions: {
     title: 'Attractions',
     subtitle: 'Greater Bay Area · Personalized trip planning',
+    quotaRemaining: '{remaining}/{limit} inspiration generations left today',
+    quotaExhausted: 'Today\'s inspiration quota is used up. Please return tomorrow.',
     backHome: 'Back to Home',
     customizeTrip: 'Customize Trip',
     cityLabel: 'City',

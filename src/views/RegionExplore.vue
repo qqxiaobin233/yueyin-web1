@@ -58,7 +58,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { MapLocation } from '@element-plus/icons-vue'
-import { RegionAPI, AssetAPI } from '@/api'
+import { RegionAPI, AssetAPI, MetricsAPI } from '@/api'
 
 const router = useRouter()
 
@@ -67,6 +67,27 @@ const { t, locale } = useI18n()
 // 横版底图：优先取管理后台「网站」分类下名为「地区简介底图」的资源，
 // 兼容旧「粤地探索/网站封面」，失败时回退本地裁剪版底图
 const mapBg = ref('/images/region-explore-bg.jpg')
+
+const getVisitorId = () => {
+  const key = 'yueyin_intro_visitor_id'
+  try {
+    let id = localStorage.getItem(key)
+    if (!id) {
+      id = window.crypto?.randomUUID?.()
+        || `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+      localStorage.setItem(key, id)
+    }
+    return id
+  } catch (e) {
+    return `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  }
+}
+
+const recordIntroVisit = () => {
+  MetricsAPI.recordIntroVisit(getVisitorId()).catch(() => {
+    // 访问统计失败不影响探索页使用
+  })
+}
 
 const loadMapBg = async () => {
   try {
@@ -235,6 +256,7 @@ const updateHotspotOverlay = () => {
 onMounted(() => {
   loadMapBg()
   loadRegions()
+  recordIntroVisit()
 
   updateHotspotOverlay()
   window.addEventListener('resize', updateHotspotOverlay)

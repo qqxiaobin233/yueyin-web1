@@ -69,7 +69,13 @@ api.interceptors.response.use(
     }
     console.error('API Error:', error)
     const message = error.response?.data?.message || error.message || '网络请求失败'
-    return Promise.reject(new Error(message))
+    const normalized = new Error(message)
+    normalized.status = error.response?.status
+    normalized.code = error.response?.data?.code
+    normalized.response = error.response
+    const retryAfter = error.response?.headers?.['retry-after']
+    if (retryAfter != null) normalized.retryAfter = Number(retryAfter)
+    return Promise.reject(normalized)
   }
 )
 
@@ -214,6 +220,16 @@ export const RegionAPI = {
 export const TravelInspirationAPI = {
   async generate(regionId, payload) {
     return request(`/api/regions/${regionId}/travel-inspirations/generate`, 'POST', payload)
+  }
+}
+
+// 访问统计：只上报粤地探索简介页，服务端按自然日 + 匿名访客去重
+export const MetricsAPI = {
+  async recordIntroVisit(visitorId) {
+    return request('/api/metrics/page-view', 'POST', {
+      visitorId,
+      path: '/region-explore/intro'
+    })
   }
 }
 
@@ -558,11 +574,7 @@ export const ChatAPI = {
       headers['Authorization'] = `Bearer ${token}`
     }
 
-    return fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload)
-    })
+    return fetchSse(url, payload, headers, options)
   },
 
   async sendWebMessageStream(payload, options = {}) {
@@ -583,11 +595,7 @@ export const ChatAPI = {
       headers['Authorization'] = `Bearer ${token}`
     }
 
-    return fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload)
-    })
+    return fetchSse(url, payload, headers, options)
   },
 
   async getHistory(params) {
@@ -601,6 +609,10 @@ export const ChatAPI = {
 
 // 用户相关
 export const UserAPI = {
+  async getAiQuota() {
+    return request('/api/user/ai-quota')
+  },
+
   async checkChatLimit(userId) {
     return request('/api/user/chat-limit', 'GET', { userId })
   },
@@ -608,6 +620,35 @@ export const UserAPI = {
   async updateChatCount(payload) {
     return request('/api/user/update-chat-count', 'POST', payload)
   }
+}
+
+const fetchSse = async (url, payload, headers, options) => {
+  const response = await fetch(url, {
+    ...options,
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload)
+  })
+  if (response.ok) return response
+
+  let data = null
+  try {
+    data = await response.json()
+  } catch (e) {
+    data = null
+  }
+  const error = new Error(data?.message || `请求失败（HTTP ${response.status}）`)
+  error.status = response.status
+  error.code = data?.code
+  error.response = {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+    data
+  }
+  const retryAfter = response.headers?.get?.('retry-after')
+  if (retryAfter != null) error.retryAfter = Number(retryAfter)
+  throw error
 }
 
 // 消息收藏相关
@@ -656,7 +697,7 @@ export const PersonalAPI = {
     })
   },
 
-  // 批量查询当前用户点赞/收藏状态
+  // 批量查询当前用户点赞/收藏状态（请求失败返回 null，调用方据此保留本地缓存）
   async getInteractionStates(targetType, ids) {
     const list = (ids || []).filter(Boolean)
     if (!list.length) return {}
@@ -667,7 +708,7 @@ export const PersonalAPI = {
       return res || {}
     } catch (e) {
       console.error('查询点赞收藏状态失败:', e)
-      return {}
+      return null
     }
   },
 

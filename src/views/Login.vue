@@ -120,7 +120,9 @@
               type="password"
               autocomplete="new-password"
               :placeholder="t('auth.login.newPasswordPlaceholder')"
+              aria-describedby="reset-password-hint"
             />
+            <div id="reset-password-hint" class="field-hint">{{ t('auth.login.newPasswordHint') }}</div>
           </div>
           <div class="form-group">
             <label class="label" for="reset-confirm-password">{{ t('auth.login.confirmPassword') }}</label>
@@ -138,12 +140,17 @@
 
         <div v-if="resetError" class="reset-error" role="alert">{{ resetError }}</div>
 
+        <div v-if="resetStep === 1" class="reset-register-row">
+          <span>{{ t('auth.login.noAccount') }}</span>
+          <button class="link" type="button" @click="goRegisterFromReset">{{ t('auth.login.toRegister') }}</button>
+        </div>
+
         <div class="reset-actions">
           <button
             v-if="resetStep === 1"
             class="primary reset-primary"
             type="submit"
-            :disabled="resetLoading || !canRequestReset"
+            :disabled="resetLoading"
           >
             {{ resetLoading ? t('auth.login.processing') : t('auth.login.sendCode') }}
           </button>
@@ -159,7 +166,7 @@
             <button
               class="primary reset-primary"
               type="submit"
-              :disabled="resetLoading || !canConfirmReset"
+              :disabled="resetLoading"
             >
               {{ resetLoading ? t('auth.login.processing') : t('auth.login.confirmReset') }}
             </button>
@@ -215,15 +222,6 @@ const canSubmit = computed(() => {
   return isEmail(email.value) && !!password.value && password.value.length >= 8
 })
 
-const canRequestReset = computed(() => isEmail(resetEmail.value))
-const canConfirmReset = computed(() => (
-  /^\d{6}$/.test(resetCode.value)
-  && resetPassword.value.length >= 8
-  && resetPassword.value.length <= 64
-  && hasLetterAndNumber(resetPassword.value)
-  && resetPassword.value === resetConfirmPassword.value
-))
-
 const resendButtonText = computed(() => {
   if (resendSeconds.value > 0) {
     return t('auth.login.resendIn', { seconds: resendSeconds.value })
@@ -233,6 +231,15 @@ const resendButtonText = computed(() => {
 
 const goRegister = () => {
   router.push('/register')
+}
+
+const goRegisterFromReset = () => {
+  const targetEmail = resetEmail.value.trim()
+  resetVisible.value = false
+  router.push({
+    path: '/register',
+    query: targetEmail ? { email: targetEmail } : {}
+  })
 }
 
 const stopResendTimer = () => {
@@ -623,6 +630,26 @@ onUnmounted(stopResendTimer)
   color: #d9363e;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.field-hint {
+  margin-top: 6px;
+  color: #666;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.reset-register-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #666;
+  font-size: 13px;
+}
+
+.reset-register-row .link {
+  font-size: 13px;
 }
 
 .reset-actions {

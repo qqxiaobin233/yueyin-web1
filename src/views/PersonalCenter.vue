@@ -376,11 +376,12 @@ const openArticle = async (row) => {
     try {
       const [detail, states] = await Promise.all([
         NewsAPI.getRssArticleDetailFromDb(url),
-        PersonalAPI.getInteractionStates('article', [url]).catch(() => ({}))
+        PersonalAPI.getInteractionStates('article', [url]).catch(() => null)
       ])
       const backend = states?.[url] || null
       const cached = interactionMap.value[url] || {}
-      const useBackend = !!PersonalAPI.getUserId()
+      // 状态查询失败时保留本地缓存；查询成功且已登录时以后端为准
+      const useBackend = !!PersonalAPI.getUserId() && !!states
       const merged = {
         like: useBackend ? !!backend?.like : !!cached.like,
         collect: useBackend ? !!backend?.collect : !!cached.collect
@@ -407,8 +408,9 @@ const syncDetailInteraction = async (action, active) => {
   interactionMap.value = { ...interactionMap.value, [key]: entry }
   persistInteraction()
 
+  let finalActive = active
   try {
-    await PersonalAPI.toggleInteraction({
+    const res = await PersonalAPI.toggleInteraction({
       targetType: 'article',
       targetId: key,
       action,
@@ -419,6 +421,16 @@ const syncDetailInteraction = async (action, active) => {
       source: news.source,
       url: news.url || key
     })
+    // 后端为切换语义：以后端返回的最终状态为准，避免本地与后端不一致
+    if (res && typeof res.active === 'boolean') {
+      finalActive = res.active
+      if (finalActive !== active) {
+        const fixed = { ...(interactionMap.value[key] || {}) }
+        fixed[action] = finalActive
+        interactionMap.value = { ...interactionMap.value, [key]: fixed }
+        persistInteraction()
+      }
+    }
   } catch (e) {
     console.error('同步点赞/收藏失败:', e)
   }
@@ -436,12 +448,12 @@ const syncDetailInteraction = async (action, active) => {
     createTime: new Date().toLocaleString('zh-CN', { hour12: false })
   })
   if (action === 'like') {
-    if (active) {
+    if (finalActive) {
       if (!rowOf(likes.value)) likes.value = [buildRow(), ...likes.value]
     } else {
       likes.value = likes.value.filter((row) => (row?.targetId || row?.url) !== key)
     }
-  } else if (active) {
+  } else if (finalActive) {
     if (!rowOf(collects.value)) collects.value = [buildRow(), ...collects.value]
   } else {
     collects.value = collects.value.filter((row) => (row?.targetId || row?.url) !== key)

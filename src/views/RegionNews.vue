@@ -228,17 +228,20 @@ const syncArticleStats = async () => {
   if (PersonalAPI.getUserId()) {
     try {
       const states = await PersonalAPI.getInteractionStates('article', list.map((n) => targetIdOf(n)))
-      const merged = {}
-      list.forEach((n) => {
-        const key = keyOf(n)
-        const backend = states?.[targetIdOf(n)] || null
-        merged[key] = {
-          like: !!backend?.like,
-          collect: !!backend?.collect
-        }
-      })
-      interactionMap.value = merged
-      persistInteraction()
+      // 请求失败（states 为 null）时保留本地现有状态，避免把已点赞/收藏清空
+      if (states) {
+        const merged = {}
+        list.forEach((n) => {
+          const key = keyOf(n)
+          const backend = states?.[targetIdOf(n)] || null
+          merged[key] = {
+            like: !!backend?.like,
+            collect: !!backend?.collect
+          }
+        })
+        interactionMap.value = merged
+        persistInteraction()
+      }
     } catch (e) {
       // 请求失败保留现有状态
     }

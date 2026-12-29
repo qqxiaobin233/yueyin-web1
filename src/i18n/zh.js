@@ -40,6 +40,7 @@ export default {
       resendIn: '{seconds}s 后重发',
       newPassword: '新密码',
       newPasswordPlaceholder: '8-64位，需含字母和数字',
+      newPasswordHint: '密码需为 8-64 位，且至少包含字母和数字',
       confirmPassword: '确认新密码',
       confirmPasswordPlaceholder: '再次输入新密码',
       confirmReset: '重置密码',
@@ -259,6 +260,8 @@ export default {
   },
   chat: {
     title: '粤语小助手',
+    quotaRemaining: '今日还可对话 {remaining}/{limit} 次',
+    quotaExhausted: '今日对话额度已用完，请明天再来',
     topicLabel: '当前话题：',
     collapse: '收起',
     expand: '展开',
@@ -406,6 +409,8 @@ export default {
   attractions: {
     title: '热门景点',
     subtitle: '粤港澳大湾区 · 个性化行程定制',
+    quotaRemaining: '今日还可生成 {remaining}/{limit} 次灵感',
+    quotaExhausted: '今日灵感额度已用完，请明天再来',
     backHome: '返回首页',
     customizeTrip: '个性化定制行程',
     cityLabel: '想去的城市',

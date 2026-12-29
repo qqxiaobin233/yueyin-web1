@@ -82,6 +82,10 @@
       </div>
 
       <div class="input-bar">
+        <div v-if="aiQuota" class="quota-strip" :class="{ exhausted: quotaExhausted }">
+          <span>{{ t('chat.quotaRemaining', { remaining: aiQuota.chatRemaining, limit: aiQuota.chatLimit }) }}</span>
+          <span v-if="quotaExhausted">{{ t('chat.quotaExhausted') }}</span>
+        </div>
         <div
           class="composer"
           :class="{ 'is-dragover': isDragOver }"
@@ -110,6 +114,7 @@
                 :placeholder="t('chat.placeholder')"
                 v-model="inputText"
                 rows="1"
+                :disabled="quotaExhausted"
                 @input="onTextareaInput"
                 @keydown.enter.exact.prevent="sendTextMessage"
               />
@@ -162,7 +167,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick, computed, onBeforeUnmount } from 'vue'
-import { ChatAPI, UploadAPI, SpeechAPI } from '@/api'
+import { ChatAPI, UploadAPI, SpeechAPI, UserAPI } from '@/api'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { storage } from '@/utils/storage'
@@ -236,6 +241,8 @@ const userId = ref('')
 const sessionId = ref('')
 const textInputRef = ref(null)
 const imageInputRef = ref(null)
+const aiQuota = ref(null)
+const isSending = ref(false)
 
 const isDragOver = ref(false)
 
@@ -281,7 +288,10 @@ const currentCitySuggestions = computed(() => {
   }
 })
 
-const canSend = computed(() => !!inputText.value.trim() || !!pendingImageFile.value)
+const quotaExhausted = computed(() => !!aiQuota.value && Number(aiQuota.value.chatRemaining) <= 0)
+const canSend = computed(() => !isSending.value
+  && !quotaExhausted.value
+  && (!!inputText.value.trim() || !!pendingImageFile.value))
 
 // 新增/修改：头部条收起/展开切换
 const toggleHeader = () => {
@@ -296,6 +306,14 @@ const initUser = () => {
     localStorage.setItem('yueyin_user_id', id)
   }
   userId.value = id
+}
+
+const loadAiQuota = async () => {
+  try {
+    aiQuota.value = await UserAPI.getAiQuota()
+  } catch (e) {
+    // 登录失效由全局拦截器处理；其余错误不阻塞历史消息浏览
+  }
 }
 
 // 加载历史消息
@@ -521,6 +539,11 @@ const onInputChange = () => {
 
 // 发送文字消息
 const sendTextMessage = async () => {
+  if (isSending.value) return
+  if (quotaExhausted.value) {
+    ElMessage.warning(t('chat.quotaExhausted'))
+    return
+  }
   const hasText = !!inputText.value.trim()
   const hasImage = !!pendingImageFile.value
   if (!hasText && !hasImage) return
@@ -561,6 +584,7 @@ const sendTextMessage = async () => {
   }
   
   messages.value.push(generatingMessage)
+  isSending.value = true
   inputText.value = ''
   nextTick(() => {
     const el = textInputRef.value
@@ -587,7 +611,7 @@ const sendTextMessage = async () => {
       sessionId: sessionId.value
     })
 
-    if (!res.ok || !res.body) {
+    if (!res.body) {
       throw new Error(`HTTP ${res.status}`)
     }
 
@@ -707,7 +731,10 @@ const sendTextMessage = async () => {
     if (index !== -1) {
       messages.value.splice(index, 1)
     }
-    ElMessage.error(t('chat.sendFailed'))
+    ElMessage.error(error?.status === 429 ? error.message : t('chat.sendFailed'))
+  } finally {
+    isSending.value = false
+    loadAiQuota()
   }
 }
 
@@ -907,6 +934,7 @@ const onPointerLeave = () => {
 onMounted(() => {
   initUser()
   loadHistory()
+  loadAiQuota()
   refreshChatAvatar()
   // 新增/修改：个人中心修改头像后，聊天页头像实时同步
   window.addEventListener('user-profile-updated', refreshChatAvatar)
@@ -1341,9 +1369,32 @@ onBeforeUnmount(() => {
   background-color: transparent;
   padding: 12px;
   display: flex;
+  flex-direction: column;
   align-items: stretch;
+  gap: 8px;
   border-top: none;
   box-shadow: none;
+}
+
+.quota-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  padding: 5px 10px;
+  border: 1px solid #d9eee5;
+  border-radius: 10px;
+  background: #f2fbf7;
+  color: #27634d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.quota-strip.exhausted {
+  border-color: #f3d0a5;
+  background: #fff7ec;
+  color: #9a5a13;
 }
 
 .composer {
@@ -1436,6 +1487,11 @@ onBeforeUnmount(() => {
 
 .composer-textarea::placeholder {
   color: #bbb;
+}
+
+.composer-textarea:disabled {
+  cursor: not-allowed;
+  color: #999;
 }
 
 .composer-icon-btn {
