@@ -21,8 +21,8 @@ from urllib.parse import urlsplit
 CHANNEL_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
 RELEASE_RE = re.compile(r"^[A-Za-z0-9._-]{4,96}$")
 MIB = 1024 * 1024
-UPLOAD_PART_SIZE = 8 * MIB
-UPLOAD_THREADS = 4
+UPLOAD_PART_SIZE = 2 * MIB
+UPLOAD_THREADS = 8
 
 
 def log(message: str) -> None:
