@@ -195,17 +195,48 @@ const publicPaths = [
 const isPublicRoute = (path) =>
   publicPaths.includes(path) || /^\/region-detail(?:\/[^/]+)?\/?$/.test(path)
 
+const isTokenUsable = (token) => {
+  if (!token || typeof token !== 'string') return false
+  try {
+    const payload = token.split('.')[1]
+    if (!payload) return false
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = normalized.padEnd(normalized.length + ((4 - normalized.length % 4) % 4), '=')
+    const json = JSON.parse(decodeURIComponent(
+      atob(padded)
+        .split('')
+        .map((c) => `%${`00${c.charCodeAt(0).toString(16)}`.slice(-2)}`)
+        .join('')
+    ))
+    return !json.exp || Date.now() < Number(json.exp) * 1000
+  } catch {
+    return false
+  }
+}
+
+const hasUsableSession = () => {
+  const accessToken = storage.get('token')
+  const refreshToken = storage.get('refreshToken')
+  if (isTokenUsable(accessToken) || isTokenUsable(refreshToken)) return true
+  if (accessToken || refreshToken) {
+    storage.remove('token')
+    storage.remove('refreshToken')
+    storage.remove('userInfo')
+  }
+  return false
+}
+
 // 路由守卫：公开内容匿名可读，个人能力与未列入白名单的页面仍要求登录
 router.beforeEach((to, from, next) => {
-  const token = storage.get('token')
+  const hasSession = hasUsableSession()
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
 
-  if (!token && (requiresAuth || !isPublicRoute(to.path))) {
+  if (!hasSession && (requiresAuth || !isPublicRoute(to.path))) {
     next({ path: '/login', query: { redirect: to.fullPath } })
     return
   }
 
-  if (token && guestOnlyPaths.includes(to.path)) {
+  if (hasSession && guestOnlyPaths.includes(to.path)) {
     next('/')
     return
   }
