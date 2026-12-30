@@ -143,6 +143,8 @@ def put_bytes_with_retry(
 def put_file_with_retry(
     bucket, key: str, path: Path, headers: Dict[str, str]
 ) -> None:
+    import oss2
+
     last_error = None
     for attempt in range(1, 4):
         try:
