@@ -396,30 +396,34 @@ const escapeHtml = (s) => {
 
 const renderBasicMarkdown = (raw, streaming = false) => {
   let source = raw || ''
-  if (streaming) {
-    // 流式文本可能暂时只收到半个 Markdown 标记，先按完整结构渲染，避免结束时突然换版。
-    source = source.replace(/^(\s*)(#{1,6})(?=\s*$)/gm, '$1')
-    source = source.replace(/^(\s*)([-*+])(?=\s*$)/gm, '$1')
-    const boldMarkers = (source.match(/\*\*/g) || []).length
-    if (boldMarkers % 2 === 1) source += '**'
-  }
+  // 流式文本可能暂时只收到半个 Markdown 标记，先隐藏孤立标记，避免结束时突然换版。
+  source = source.replace(/^(\s*)(#{1,6})(?=\s*$)/gm, '$1')
+  source = source.replace(/^(\s*)([-*+])(?=\s*$)/gm, '$1')
+  const boldMarkers = (source.match(/\*\*/g) || []).length
+  if (streaming && boldMarkers % 2 === 1) source += '**'
   const text = escapeHtml(source)
   const lines = text.split(/\r?\n/)
   let html = ''
   let inUl = false
+  let inOl = false
 
   const closeUl = () => {
     if (inUl) {
       html += '</ul>'
       inUl = false
     }
+    if (inOl) {
+      html += '</ol>'
+      inOl = false
+    }
   }
 
   for (const line of lines) {
     const trimmed = line.trim()
-    const h3 = trimmed.match(/^###\s+(.*)$/)
-    const h4 = trimmed.match(/^####\s+(.*)$/)
+    const h3 = trimmed.match(/^###\s*(.+)$/)
+    const h4 = trimmed.match(/^####\s*(.+)$/)
     const li = trimmed.match(/^[-*]\s+(.*)$/)
+    const oli = trimmed.match(/^(\d+)[.、]\s*(.+)$/)
 
     if (h4) {
       closeUl()
@@ -433,10 +437,20 @@ const renderBasicMarkdown = (raw, streaming = false) => {
     }
     if (li) {
       if (!inUl) {
+        closeUl()
         html += '<ul class="md-ul">'
         inUl = true
       }
       html += `<li>${li[1]}</li>`
+      continue
+    }
+    if (oli) {
+      if (!inOl) {
+        closeUl()
+        html += '<ol class="md-ol">'
+        inOl = true
+      }
+      html += `<li value="${oli[1]}">${oli[2]}</li>`
       continue
     }
 
@@ -459,9 +473,7 @@ const renderBasicMarkdown = (raw, streaming = false) => {
 
 const renderIpContent = (message) => {
   if (!message) return ''
-  const raw = message.isGenerating
-    ? (message.rawContent || message.content || '')
-    : (message.content || '')
+  const raw = message.rawContent || message.content || message.displayContent || ''
   return renderBasicMarkdown(raw, !!message.isGenerating)
 }
 
@@ -691,7 +703,8 @@ const sendTextMessage = async () => {
     })
 
     const accumulated = messages.value.find(m => m.id === generatingId)?.rawContent || ''
-    const finalReply = donePayload?.reply || accumulated || ''
+    // 流式阶段已经显示的内容优先，避免最终 done 文案与累计文本有细微差异时重排。
+    const finalReply = accumulated || donePayload?.reply || ''
     const finalTime = donePayload?.timestamp || new Date().toLocaleTimeString()
 
     const finalIndex = messages.value.findIndex(msg => msg.id === generatingId)
@@ -699,6 +712,8 @@ const sendTextMessage = async () => {
       messages.value[finalIndex] = {
         ...messages.value[finalIndex],
         content: (finalReply || t('chat.noReply')),
+        rawContent: finalReply,
+        displayContent: finalReply,
         ts: parseMsgTs({ timestamp: finalTime }) ?? Date.now(),
         time: finalTime,
         isGenerating: false
@@ -1130,9 +1145,9 @@ onBeforeUnmount(() => {
 .message-bubble {
   display: flex;
   align-items: flex-end;
-  width: fit-content;
+  width: 100%;
   min-width: 0;
-  max-width: min(78%, 720px);
+  max-width: none;
 }
 
 .user-bubble-msg {
@@ -1291,7 +1306,13 @@ onBeforeUnmount(() => {
   padding-left: 20px;
 }
 
-:deep(.md-ul li) {
+:deep(.md-ol) {
+  margin: 6px 0 10px;
+  padding-left: 22px;
+}
+
+:deep(.md-ul li),
+:deep(.md-ol li) {
   margin: 4px 0;
   line-height: 1.6;
 }
@@ -1583,7 +1604,8 @@ onBeforeUnmount(() => {
   }
 
   .message-bubble {
-    max-width: 91%;
+    width: 100%;
+    max-width: none;
   }
 
   .chat-avatar {
