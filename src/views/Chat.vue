@@ -633,6 +633,7 @@ const sendTextMessage = async () => {
 
     let donePayload = null
     let firstTokenArrived = false
+    let streamError = null
     while (true) {
       const { value, done } = await reader.read()
       if (done) break
@@ -683,9 +684,19 @@ const sendTextMessage = async () => {
           })
         } else if (evt.event === 'done') {
           donePayload = safeJsonParse(evt.data)
+        } else if (evt.event === 'error') {
+          streamError = new Error(evt.data || t('chat.sendFailed'))
         }
       }
+      if (streamError) {
+        try {
+          await reader.cancel()
+        } catch (e) {}
+        break
+      }
     }
+
+    if (streamError) throw streamError
 
     appender.flush((chunk) => {
       const idx = messages.value.findIndex(msg => msg.id === generatingId)
