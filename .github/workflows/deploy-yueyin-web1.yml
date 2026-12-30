@@ -12,11 +12,12 @@ permissions:
 
 concurrency:
   group: deploy-web1
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       OSS_ENDPOINT: ${{ vars.OSS_ENDPOINT }}
       OSS_BUCKET: ${{ vars.OSS_BUCKET }}
@@ -76,11 +77,13 @@ jobs:
           echo "Release: ${release_id}"
 
       - name: Publish Immutable Release to OSS
+        timeout-minutes: 10
         env:
           OSS_UPLOAD_ACCESS_KEY_ID: ${{ secrets.OSS_UPLOAD_ACCESS_KEY_ID }}
           OSS_UPLOAD_ACCESS_KEY_SECRET: ${{ secrets.OSS_UPLOAD_ACCESS_KEY_SECRET }}
+          PYTHONUNBUFFERED: "1"
         run: |
-          python .github/scripts/publish_release.py \
+          python -u .github/scripts/publish_release.py \
             --dist dist \
             --channel web1 \
             --release-id "$RELEASE_ID"
