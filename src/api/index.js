@@ -418,7 +418,7 @@ export const ImageAPI = {
 
     // 返回本地静态资源路径（请将图片放在 public/images/ 目录下）
     return {
-      mapBg: '/images/region-explore-bg.jpg', // 横版地图背景图（与管理后台「粤地探索/网站封面」一致）
+      mapBg: '/images/region-explore-bg.webp', // 横版地图背景图（与管理后台「粤地探索/网站封面」一致）
       ipCharacter: '/images/ip-character.png', // IP角色图片
       regions: [] // 地区数据在 RegionExplore.vue 中直接定义
     }

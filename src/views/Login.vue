@@ -10,7 +10,7 @@
 
     <div class="auth-card">
       <div class="card-head">
-        <img class="logo" src="/images/logo.png" alt="logo" />
+        <img class="logo" src="/images/logo.webp" alt="logo" />
         <div class="brand-title">{{ t('auth.brandTitle') }}</div>
         <div class="subtitle">{{ t('auth.login.subtitle') }}</div>
       </div>

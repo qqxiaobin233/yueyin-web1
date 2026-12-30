@@ -4,7 +4,7 @@
     <img
       ref="mapImgEl"
       class="map-bg"
-      :src="mapBg || '/images/region-explore-bg.jpg'"
+      :src="mapBg || '/images/region-explore-bg.webp'"
       :alt="t('regionExplore.mapAlt')"
       @load="updateHotspotOverlay"
     />
@@ -66,7 +66,7 @@ const { t, locale } = useI18n()
 
 // 横版底图：优先取管理后台「网站」分类下名为「地区简介底图」的资源，
 // 兼容旧「粤地探索/网站封面」，失败时回退本地裁剪版底图
-const mapBg = ref('/images/region-explore-bg.jpg')
+const mapBg = ref('/images/region-explore-bg.webp')
 
 const getVisitorId = () => {
   const key = 'yueyin_intro_visitor_id'
@@ -172,9 +172,9 @@ const buildRegions = (list) => {
         name: r.name,
         displayName: displayName(r.name),
         // 优先使用本地「贴边」图（已裁掉透明边，图标与名称可 0 间隙贴合），失败回退后台原图
-        icon: `/images/trim/${r.name}_icon.png`,
+        icon: `/images/trim/${r.name}_icon.webp`,
         iconFallback: r.icon || '',
-        nameImage: `/images/trim/${r.name}_name.png`,
+        nameImage: `/images/trim/${r.name}_name.webp`,
         nameImageFallback: r.nameImage || '',
         left: pos.left,
         top: pos.top

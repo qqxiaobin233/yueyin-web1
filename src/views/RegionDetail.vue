@@ -280,7 +280,7 @@ const loadRegionDetail = async (id) => {
 
     const feats = Array.isArray(detail?.featureImages) ? detail.featureImages : []
     featureImages.value = feats.map((f, index) => ({
-      src: f.image || '/images/kaiping-diaolou.jpg',
+      src: f.image || '/images/kaiping-diaolou.webp',
       name: f.name || `特色${index + 1}`,
       desc: f.desc || ''
     }))

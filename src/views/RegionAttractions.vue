@@ -834,7 +834,7 @@ const loadAttractionImages = async () => {
 }
 
 const getCitySceneryImg = (city) =>
-  attractionImgMap.value[`${city}_风景图`] || `/images/${city}_风景图.jpg`
+  attractionImgMap.value[`${city}_风景图`] || `/images/${city}_风景图.webp`
 
 const getManagedImg = (city, kind, fallback) =>
   attractionImgMap.value[`${city}_${kind}`] || fallback
@@ -1013,7 +1013,7 @@ const guideServices = computed(() => {
   return getGuidesForCity(selectedCity.value)
 })
 const getGuideServiceCoverImg = (city, idx) =>
-  getManagedImg(city, `导游服务_${idx}`, `/images/${city}_导游服务_${idx}.jpg`)
+  getManagedImg(city, `导游服务_${idx}`, `/images/${city}_导游服务_${idx}.webp`)
 
 const goHome = () => {
   router.push({ path: '/region-explore/attractions', query: { view: 'home', city: selectedCity.value } })
@@ -1050,20 +1050,20 @@ watch(
 )
 
 const getGuideDetailMainImg = (city) =>
-  activeGuide.value ? getGuideServiceCoverImg(city, activeGuide.value.coverIndex) : `/images/${city}_导游详情_主图.jpg`
+  activeGuide.value ? getGuideServiceCoverImg(city, activeGuide.value.coverIndex) : `/images/${city}_导游详情_主图.webp`
 
 const getGuideDetailSubImg = (city, idx) =>
   activeGuide.value
-    ? getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_${activeGuide.value.id}_副图_${idx}.jpg`)
-    : getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_副图_${idx}.jpg`)
+    ? getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_${activeGuide.value.id}_副图_${idx}.webp`)
+    : getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_副图_${idx}.webp`)
 
 const onGuideSubImgError = (e, idx) => {
   const el = e?.target
   if (!el) return
-  // 依次回退：{城市}_导游详情_副图_{idx}.jpg → {城市}_导游服务_{idx}.jpg → {城市}_风景图.jpg
+  // 依次回退：{城市}_导游详情_副图_{idx}.webp → {城市}_导游服务_{idx}.webp → {城市}_风景图.webp
   const city = selectedCity.value
   const chain = [
-    getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_副图_${idx}.jpg`),
+    getManagedImg(city, `导游详情_副图_${idx}`, `/images/${city}_导游详情_副图_${idx}.webp`),
     getGuideServiceCoverImg(city, idx),
     getCitySceneryImg(city)
   ]
@@ -1112,7 +1112,7 @@ const guideComments = computed(() => {
       rating: 5,
       time: t('attractions.guideComments.time2'),
       avatar: '/images/avatar.png',
-      photos: ['/images/江门_评论_1_1.jpg', '/images/江门_评论_1_2.jpg', '/images/江门_评论_1_3.jpg'],
+    photos: ['/images/江门_评论_1_1.webp', '/images/江门_评论_1_2.webp', '/images/江门_评论_1_3.webp'],
       text: t('attractions.guideComments.text2', { city: displayCity(city) })
     },
     {
@@ -1121,7 +1121,7 @@ const guideComments = computed(() => {
       rating: 4.5,
       time: t('attractions.guideComments.time3'),
       avatar: '/images/avatar.png',
-      photos: ['/images/江门_评论_2_1.jpg', '/images/江门_评论_2_2.jpg', '/images/江门_评论_2_3.jpg'],
+    photos: ['/images/江门_评论_2_1.webp', '/images/江门_评论_2_2.webp', '/images/江门_评论_2_3.webp'],
       text: t('attractions.guideComments.text3', { city: displayCity(city) })
     }
   ]
