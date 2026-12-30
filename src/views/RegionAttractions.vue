@@ -74,7 +74,7 @@
     <section v-else-if="currentView === 'plan-result'" class="section">
       <div class="plan-wrap">
         <div class="plan-title">{{ t('attractions.planTitle', { city: displayCity(selectedCity) }) }}</div>
-        <div class="plan-subtitle">{{ t('attractions.planSubtitle', { count: itineraryPlans.length }) }}</div>
+        <div class="plan-subtitle">{{ t('attractions.planSubtitle', { count: activeDayCount || itineraryPlans.length }) }}</div>
 
         <div class="step-actions">
           <button class="ghost-btn" type="button" @click="backToPlan">{{ t('attractions.backEdit') }}</button>
@@ -96,21 +96,47 @@
           <div v-if="!itineraryPlans.length" class="plan-empty">{{ t('attractions.noPlans') }}</div>
 
           <div v-else class="plan-list">
-            <div v-for="(p, idx) in itineraryPlans" :key="p.id || idx" class="plan-card">
+            <div v-if="primaryPlan" class="plan-card">
               <div class="plan-card-title">
-                {{ t('attractions.planCardTitle', { index: idx + 1 }) }}<span v-if="formatPlanTitle(p.title)"> · {{ formatPlanTitle(p.title) }}</span>
+                <span>{{ formatPlanTitle(primaryPlan.title) || t('attractions.planCardTitle', { index: 1 }) }}</span>
               </div>
               <div class="plan-card-body">
-                <div v-if="p.summary" class="plan-summary">{{ p.summary }}</div>
+                <div v-if="primaryPlan.summary" class="plan-summary">{{ primaryPlan.summary }}</div>
 
-                <div v-if="Array.isArray(p.mood) && p.mood.length" class="plan-mood">
+                <div v-if="Array.isArray(primaryPlan.mood) && primaryPlan.mood.length" class="plan-mood">
                   <span class="plan-meta-label">{{ t('attractions.moodTitle') }}</span>
-                  <span v-for="(item, mi) in p.mood" :key="mi" class="plan-mood-chip">{{ item }}</span>
+                  <span v-for="(item, mi) in primaryPlan.mood" :key="mi" class="plan-mood-chip">{{ item }}</span>
+                </div>
+
+                <div v-if="primaryPlanDays.length > 1" class="day-tabs" role="tablist" aria-label="行程日期">
+                  <button
+                    v-for="(day, di) in primaryPlanDays"
+                    :key="day.dayNumber || di"
+                    class="day-tab"
+                    :class="{ active: activeDayIndex === di }"
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeDayIndex === di"
+                    @click="activeDayIndex = di"
+                  >
+                    <span>{{ day.date || t('attractions.dayLabel', { day: day.dayNumber || di + 1 }) }}</span>
+                    <small>{{ t('attractions.dayLabel', { day: day.dayNumber || di + 1 }) }}</small>
+                  </button>
+                </div>
+
+                <div v-if="activeDay" class="day-panel">
+                  <div class="day-panel-head">
+                    <div>
+                      <div class="day-panel-date">{{ activeDay.date || t('attractions.dayLabel', { day: activeDay.dayNumber }) }}</div>
+                      <div class="day-panel-theme">{{ activeDay.theme }}</div>
+                    </div>
+                    <span v-if="activeDay.summary" class="day-panel-summary">{{ activeDay.summary }}</span>
+                  </div>
                 </div>
 
                 <div
-                  v-for="(block, bi) in (Array.isArray(p.blocks) ? p.blocks : [])"
-                  :key="`${idx}-${bi}`"
+                  v-for="(block, bi) in displayBlocks"
+                  :key="`${activeDayIndex}-${bi}`"
                   class="plan-subblock"
                 >
                   <div class="block-heading">
@@ -142,26 +168,26 @@
                   </div>
                 </div>
 
-                <div v-if="p.cantoneseTask" class="cantonese-task">
+                <div v-if="primaryPlan.cantoneseTask" class="cantonese-task">
                   <div class="cantonese-task-title">{{ t('attractions.cantoneseTask.title') }}</div>
                   <div class="cantonese-task-row">
                     <span class="cantonese-task-label">{{ t('attractions.cantoneseTask.scene') }}</span>
-                    <span>{{ p.cantoneseTask.scene }}</span>
+                    <span>{{ primaryPlan.cantoneseTask.scene }}</span>
                   </div>
                   <div class="cantonese-task-row">
                     <span class="cantonese-task-label">{{ t('attractions.cantoneseTask.phrase') }}</span>
-                    <strong class="cantonese-task-phrase">{{ p.cantoneseTask.phrase }}</strong>
+                    <strong class="cantonese-task-phrase">{{ primaryPlan.cantoneseTask.phrase }}</strong>
                   </div>
                   <div class="cantonese-task-row">
                     <span class="cantonese-task-label">{{ t('attractions.cantoneseTask.meaning') }}</span>
-                    <span>{{ p.cantoneseTask.meaning }}</span>
+                    <span>{{ primaryPlan.cantoneseTask.meaning }}</span>
                   </div>
                 </div>
 
-                <div v-if="Array.isArray(p.tips) && p.tips.length" class="plan-subblock">
+                <div v-if="Array.isArray(primaryPlan.tips) && primaryPlan.tips.length" class="plan-subblock">
                   <div class="subblock-title">{{ t('attractions.tipsTitle') }}</div>
                   <ul class="plan-tips">
-                    <li v-for="(tip, ti) in p.tips" :key="ti">{{ tip }}</li>
+                    <li v-for="(tip, ti) in primaryPlan.tips" :key="ti">{{ tip }}</li>
                   </ul>
                 </div>
               </div>
@@ -1360,6 +1386,18 @@ const loadInspirationQuota = async () => {
 const itineraryPlans = ref([])
 const planWarnings = ref([])
 const planRequestId = ref('')
+const activeDayIndex = ref(0)
+const primaryPlan = computed(() => itineraryPlans.value[0] || null)
+const primaryPlanDays = computed(() => {
+  const days = primaryPlan.value?.days
+  return Array.isArray(days) ? days : []
+})
+const activeDayCount = computed(() => primaryPlanDays.value.length)
+const activeDay = computed(() => primaryPlanDays.value[activeDayIndex.value] || null)
+const displayBlocks = computed(() => {
+  if (activeDay.value && Array.isArray(activeDay.value.blocks)) return activeDay.value.blocks
+  return Array.isArray(primaryPlan.value?.blocks) ? primaryPlan.value.blocks : []
+})
 
 let toastTimer = null
 
@@ -1615,7 +1653,8 @@ const onGenerate = async () => {
     const plans = Array.isArray(result?.plans) ? result.plans : []
     if (!plans.length) throw new Error(t('attractions.noPlans'))
 
-    itineraryPlans.value = plans.slice(0, 3)
+    itineraryPlans.value = plans.slice(0, 1)
+    activeDayIndex.value = 0
     planWarnings.value = Array.isArray(result?.warnings)
       ? result.warnings.filter((item) => typeof item === 'string' && item.trim())
       : []
@@ -1694,7 +1733,7 @@ const restorePlanDraft = () => {
 
 const savePlanResult = () => {
   storage.set(getPlanResultKey(selectedCity.value), {
-    schemaVersion: 2,
+    schemaVersion: 3,
     city: selectedCity.value,
     requestId: planRequestId.value,
     plans: Array.isArray(itineraryPlans.value) ? itineraryPlans.value : [],
@@ -1707,10 +1746,10 @@ const restorePlanResult = () => {
   const key = getPlanResultKey(selectedCity.value)
   const data = storage.get(key)
   const isValid = data
-    && data.schemaVersion === 2
+    && data.schemaVersion === 3
     && Array.isArray(data.plans)
-    && data.plans.length > 0
-    && data.plans.every((plan) => plan && Array.isArray(plan.blocks))
+    && data.plans.length === 1
+    && data.plans.every((plan) => plan && Array.isArray(plan.days) && plan.days.length > 0)
   if (!isValid) {
     if (data) storage.remove(key)
     itineraryPlans.value = []
@@ -1719,6 +1758,7 @@ const restorePlanResult = () => {
     return
   }
   itineraryPlans.value = data.plans
+  activeDayIndex.value = 0
   planWarnings.value = Array.isArray(data.warnings) ? data.warnings : []
   planRequestId.value = typeof data.requestId === 'string' ? data.requestId : ''
 }
@@ -2977,6 +3017,86 @@ watch(
   color: #056779;
   font-size: 12px;
   line-height: 1.4;
+}
+
+.day-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px -2px 8px;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.day-tab {
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 8px 12px;
+  border: 1px solid rgba(5, 93, 111, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
+  color: rgba(2, 60, 72, 0.72);
+  text-align: left;
+  cursor: pointer;
+}
+
+.day-tab span,
+.day-tab small {
+  display: block;
+}
+
+.day-tab span {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.day-tab small {
+  margin-top: 2px;
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.day-tab.active {
+  border-color: #0795a8;
+  background: #e9fafc;
+  color: #035b69;
+  box-shadow: 0 5px 14px rgba(4, 144, 165, 0.12);
+}
+
+.day-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(4, 144, 165, 0.14);
+  background: rgba(4, 144, 165, 0.05);
+}
+
+.day-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.day-panel-date {
+  color: #057386;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.day-panel-theme {
+  margin-top: 2px;
+  color: #023c48;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.day-panel-summary {
+  max-width: 62%;
+  color: rgba(2, 60, 72, 0.72);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
 }
 
 .plan-kv {

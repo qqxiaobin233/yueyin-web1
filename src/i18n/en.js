@@ -510,13 +510,14 @@ export default {
       unlock: 'Unlock with VIP'
     },
 
-    planTitle: '{city} · Travel Inspiration',
-    planSubtitle: '{count} inspiration plan(s) generated from your preferences',
+    planTitle: '{city} · Travel Itinerary',
+    planSubtitle: 'A {count}-day itinerary generated from your preferences',
     backEdit: 'Edit',
     generatingTitle: 'Generating your travel inspiration',
     generatingSub: 'Please wait while we match city experiences to your preferences…',
-    generated: 'Generated',
+    generated: 'Itinerary generated',
     planCardTitle: 'Inspiration {index}',
+    dayLabel: 'Day {day}',
     warningsTitle: 'Please note',
     moodTitle: 'Mood',
     period: {

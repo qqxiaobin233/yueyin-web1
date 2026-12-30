@@ -511,13 +511,14 @@ export default {
       unlock: '开通会员解锁'
     },
 
-    planTitle: '{city} · 粤游灵感方案',
-    planSubtitle: '已根据你的偏好生成 {count} 套灵感方案',
+    planTitle: '{city} · 粤游行程建议',
+    planSubtitle: '已根据你的偏好生成 {count} 天行程',
     backEdit: '返回修改',
     generatingTitle: '正在生成你的粤游灵感单',
     generatingSub: '请稍候，我们正在根据你的偏好整理城市玩法…',
-    generated: '生成完成',
+    generated: '行程已生成',
     planCardTitle: '灵感方案 {index}',
+    dayLabel: '第 {day} 天',
     warningsTitle: '温馨提示',
     moodTitle: '适合氛围',
     period: {
