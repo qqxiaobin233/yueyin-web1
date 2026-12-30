@@ -1420,18 +1420,31 @@ let generationMessageTimer = null
 
 const stopGenerationMessages = () => {
   if (generationMessageTimer) {
-    window.clearInterval(generationMessageTimer)
+    window.clearTimeout(generationMessageTimer)
     generationMessageTimer = null
   }
+}
+
+const advanceGenerationMessage = () => {
+  if (!isGenerating.value) return
+  const lastIndex = generationMessages.value.length - 1
+  if (generationMessageIndex.value >= lastIndex) return
+
+  generationMessageTimer = window.setTimeout(() => {
+    generationMessageTimer = null
+    generationMessageIndex.value = Math.min(
+      generationMessageIndex.value + 1,
+      generationMessages.value.length - 1
+    )
+    advanceGenerationMessage()
+  }, 1600)
 }
 
 watch(isGenerating, (active) => {
   stopGenerationMessages()
   generationMessageIndex.value = 0
   if (active) {
-    generationMessageTimer = window.setInterval(() => {
-      generationMessageIndex.value = (generationMessageIndex.value + 1) % generationMessages.value.length
-    }, 1600)
+    advanceGenerationMessage()
   }
 })
 
