@@ -473,7 +473,9 @@ const renderBasicMarkdown = (raw, streaming = false) => {
 
 const renderIpContent = (message) => {
   if (!message) return ''
-  const raw = message.rawContent || message.content || message.displayContent || ''
+  const raw = message.isGenerating
+    ? (message.rawContent || message.displayContent || message.content || '')
+    : (message.content || '')
   return renderBasicMarkdown(raw, !!message.isGenerating)
 }
 
@@ -703,8 +705,8 @@ const sendTextMessage = async () => {
     })
 
     const accumulated = messages.value.find(m => m.id === generatingId)?.rawContent || ''
-    // 流式阶段已经显示的内容优先，避免最终 done 文案与累计文本有细微差异时重排。
-    const finalReply = accumulated || donePayload?.reply || ''
+    // done 事件中的完整回复是后端最终落库文本，完成态必须以它为准。
+    const finalReply = donePayload?.reply || accumulated || ''
     const finalTime = donePayload?.timestamp || new Date().toLocaleTimeString()
 
     const finalIndex = messages.value.findIndex(msg => msg.id === generatingId)
@@ -712,8 +714,8 @@ const sendTextMessage = async () => {
       messages.value[finalIndex] = {
         ...messages.value[finalIndex],
         content: (finalReply || t('chat.noReply')),
-        rawContent: finalReply,
-        displayContent: finalReply,
+        rawContent: '',
+        displayContent: '',
         ts: parseMsgTs({ timestamp: finalTime }) ?? Date.now(),
         time: finalTime,
         isGenerating: false
