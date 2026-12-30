@@ -67,12 +67,11 @@
                     <span class="dot"></span>
                     <span class="dot"></span>
                   </div>
-                  <span
+                  <div
                     v-else
-                    class="message-text"
-                    :class="{ 'md-text': true }"
+                    class="message-text md-text"
                     v-html="renderIpContent(message)"
-                  ></span>
+                  ></div>
                 </div>
               </div>
             </div>
@@ -395,33 +394,16 @@ const escapeHtml = (s) => {
     .replace(/'/g, '&#39;')
 }
 
-const stripMarkdownForStreaming = (s) => {
-  if (!s) return ''
-  return String(s)
-    .replace(/^\s*#{3,4}\s+/gm, '')
-    .replace(/^\s*[-*]\s+/gm, '')
-    .replace(/\*\*/g, '')
-}
-
-const smartAppendStreaming = (prev, next) => {
-  const a = prev || ''
-  const b = next || ''
-  if (!a) return b
-  if (!b) return a
-  const last = a.slice(-1)
-  const first = b.slice(0, 1)
-  const isAsciiWord = (ch) => /[A-Za-z0-9]/.test(ch)
-
-  // If two ASCII word fragments are adjacent without whitespace/punctuation between them,
-  // insert a space for readability (display only, rawContent stays untouched).
-  if (isAsciiWord(last) && isAsciiWord(first)) {
-    return a + ' ' + b
+const renderBasicMarkdown = (raw, streaming = false) => {
+  let source = raw || ''
+  if (streaming) {
+    // 流式文本可能暂时只收到半个 Markdown 标记，先按完整结构渲染，避免结束时突然换版。
+    source = source.replace(/^(\s*)(#{1,6})(?=\s*$)/gm, '$1')
+    source = source.replace(/^(\s*)([-*+])(?=\s*$)/gm, '$1')
+    const boldMarkers = (source.match(/\*\*/g) || []).length
+    if (boldMarkers % 2 === 1) source += '**'
   }
-  return a + b
-}
-
-const renderBasicMarkdown = (raw) => {
-  const text = escapeHtml(raw || '')
+  const text = escapeHtml(source)
   const lines = text.split(/\r?\n/)
   let html = ''
   let inUl = false
@@ -477,11 +459,10 @@ const renderBasicMarkdown = (raw) => {
 
 const renderIpContent = (message) => {
   if (!message) return ''
-  if (message.isGenerating) {
-    // streaming 阶段仅展示去掉 markdown 符号后的内容，避免 ** / ### 等造成闪烁
-    return escapeHtml(message.displayContent || '')
-  }
-  return renderBasicMarkdown(message.content || '')
+  const raw = message.isGenerating
+    ? (message.rawContent || message.content || '')
+    : (message.content || '')
+  return renderBasicMarkdown(raw, !!message.isGenerating)
 }
 
 const createThrottledScrollToBottom = (intervalMs = 80) => {
@@ -673,10 +654,7 @@ const sendTextMessage = async () => {
               messages.value[idx] = {
                 ...messages.value[idx],
                 rawContent: nextRaw,
-                displayContent: smartAppendStreaming(
-                  (messages.value[idx].displayContent || ''),
-                  stripMarkdownForStreaming(chunk || '')
-                ),
+                displayContent: nextRaw,
                 isGenerating: true
               }
             }
@@ -706,10 +684,7 @@ const sendTextMessage = async () => {
         messages.value[idx] = {
           ...messages.value[idx],
           rawContent: nextRaw,
-          displayContent: smartAppendStreaming(
-            (messages.value[idx].displayContent || ''),
-            stripMarkdownForStreaming(chunk || '')
-          ),
+          displayContent: nextRaw,
           isGenerating: true
         }
       }
@@ -1073,8 +1048,10 @@ onBeforeUnmount(() => {
 .messages-scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 0.24rem 0.24rem 0.12rem;
   min-height: 0;
+  min-width: 0;
   /* 隐藏右侧滚动条，但保留滚动能力 */
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -1090,6 +1067,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 0;
+  width: 100%;
+  min-width: 0;
 }
 
 /* 新增/修改：微信式时间分界线（居中胶囊标签） */
@@ -1151,7 +1130,9 @@ onBeforeUnmount(() => {
 .message-bubble {
   display: flex;
   align-items: flex-end;
-  max-width: 72%;
+  width: fit-content;
+  min-width: 0;
+  max-width: min(78%, 720px);
 }
 
 .user-bubble-msg {
@@ -1174,6 +1155,10 @@ onBeforeUnmount(() => {
   gap: 6px;
   box-shadow: 0 2px 8px rgba(9, 96, 66, 0.1);
   transition: box-shadow 0.18s ease, transform 0.18s ease;
+  min-width: 0;
+  max-width: calc(100% - 50px);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .user-content:hover {
@@ -1192,6 +1177,8 @@ onBeforeUnmount(() => {
   gap: 6px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   transition: box-shadow 0.18s ease, transform 0.18s ease;
+  min-width: 0;
+  max-width: calc(100% - 50px);
 }
 
 .ip-content:hover {
@@ -1202,6 +1189,7 @@ onBeforeUnmount(() => {
 /* 新增/修改：消息行布局（头像与气泡对齐尖角） */
 .message-row {
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: flex-start;
 }
@@ -1264,32 +1252,46 @@ onBeforeUnmount(() => {
 .message-text {
   font-size: 14px;
   line-height: 1.5;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
 .md-text {
-  white-space: pre-wrap;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
 }
 
-.md-h3 {
+:deep(.md-text > *) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+:deep(.md-h3) {
   font-weight: 700;
   font-size: 15px;
   margin: 8px 0 6px;
 }
 
-.md-h4 {
+:deep(.md-h4) {
   font-weight: 700;
   font-size: 14px;
   margin: 8px 0 6px;
   opacity: 0.95;
 }
 
-.md-ul {
+:deep(.md-ul) {
   margin: 6px 0 10px;
-  padding-left: 22px;
+  padding-left: 20px;
 }
 
-.md-ul li {
+:deep(.md-ul li) {
   margin: 4px 0;
   line-height: 1.6;
 }
@@ -1572,5 +1574,28 @@ onBeforeUnmount(() => {
 
 .chat-suggestion-link:hover {
   background: rgba(145, 233, 195, 0.35);
+}
+
+@media (max-width: 768px) {
+  .messages-scroll {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .message-bubble {
+    max-width: 91%;
+  }
+
+  .chat-avatar {
+    width: 36px;
+    height: 36px;
+    margin-top: 10px;
+  }
+
+  .ip-content,
+  .user-content {
+    max-width: calc(100% - 46px);
+    padding: 10px 12px;
+  }
 }
 </style>
