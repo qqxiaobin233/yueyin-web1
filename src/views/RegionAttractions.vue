@@ -260,7 +260,7 @@
                 <div class="field-row">
                   <div class="field">
                     <div class="field-label">{{ t('attractions.step1.startDate') }}</div>
-                    <input v-model="dateRange.start" class="input" type="date" :min="todayStr" @change="onDateRangeChanged" />
+                    <input v-model="dateRange.start" class="input" type="date" :min="todayStr" @change="onStartDateChanged" />
                   </div>
                   <div class="field">
                     <div class="field-label">{{ t('attractions.step1.endDate') }}</div>
@@ -1247,28 +1247,68 @@ const planStep = ref(1)
 const planTotalSteps = 4
 
 const timeAnswerMode = ref('date')
-const dateRange = ref({ start: '', end: '' })
 const MAX_PLAN_DAYS = 30
+const pad2 = (value) => String(value).padStart(2, '0')
+const formatLocalDate = (date = new Date()) => {
+  const y = date.getFullYear()
+  const m = pad2(date.getMonth() + 1)
+  const day = pad2(date.getDate())
+  return `${y}-${m}-${day}`
+}
+const parseLocalDate = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''))
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year
+    || date.getMonth() !== month - 1
+    || date.getDate() !== day
+  ) {
+    return null
+  }
+  return date
+}
+const shiftLocalDate = (value, days) => {
+  const date = parseLocalDate(value)
+  if (!date) return ''
+  date.setDate(date.getDate() + days)
+  return formatLocalDate(date)
+}
+const createDefaultDateRange = () => {
+  const today = formatLocalDate()
+  return { start: today, end: today }
+}
+const dateRange = ref(createDefaultDateRange())
 const monthPlan = ref({ month: new Date().getMonth() + 1, days: 0 })
 
-const todayStr = computed(() => {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-})
+const todayStr = ref(formatLocalDate())
 
 const dateRangeEndMin = computed(() => dateRange.value.start || todayStr.value)
 const dateRangeEndMax = computed(() => {
   if (!dateRange.value.start) return ''
-  const d = new Date(dateRange.value.start)
-  d.setDate(d.getDate() + MAX_PLAN_DAYS - 1)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  return shiftLocalDate(dateRange.value.start, MAX_PLAN_DAYS - 1)
 })
+
+const onStartDateChanged = () => {
+  const start = dateRange.value.start
+  if (!parseLocalDate(start) || start < todayStr.value) {
+    dateRange.value = createDefaultDateRange()
+    timeAnswerMode.value = 'date'
+    return
+  }
+  const maxEnd = shiftLocalDate(start, MAX_PLAN_DAYS - 1)
+  if (
+    !parseLocalDate(dateRange.value.end)
+    || dateRange.value.end < start
+    || dateRange.value.end > maxEnd
+  ) {
+    dateRange.value.end = start
+  }
+  timeAnswerMode.value = 'date'
+}
 
 const onDateRangeChanged = () => {
   if (dateRange.value.start || dateRange.value.end) timeAnswerMode.value = 'date'
@@ -1276,12 +1316,13 @@ const onDateRangeChanged = () => {
 
 const switchToMonthMode = () => {
   timeAnswerMode.value = 'month'
-  dateRange.value = { start: '', end: '' }
+  dateRange.value = createDefaultDateRange()
 }
 
 const switchToDateMode = () => {
   timeAnswerMode.value = 'date'
   monthPlan.value.days = 0
+  dateRange.value = createDefaultDateRange()
 }
 
 const normalizeDays = () => {
@@ -1453,15 +1494,6 @@ onUnmounted(() => {
   if (toastTimer) window.clearTimeout(toastTimer)
 })
 
-const addDaysStr = (dateStr, days) => {
-  const d = new Date(dateStr)
-  d.setDate(d.getDate() + days)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
 const validateStep = (step) => {
   if (step === 1) {
     if (timeAnswerMode.value === 'date') {
@@ -1470,7 +1502,7 @@ const validateStep = (step) => {
       if (!start || !end) return t('attractions.validation.fillDateOrMonth')
       if (start < todayStr.value) return t('attractions.validation.startNotBeforeToday')
       if (end < start) return t('attractions.validation.endNotBeforeStart')
-      const maxEnd = addDaysStr(start, MAX_PLAN_DAYS - 1)
+      const maxEnd = shiftLocalDate(start, MAX_PLAN_DAYS - 1)
       if (end > maxEnd) return t('attractions.validation.endNotBeyond7')
     } else {
       normalizeDays()
@@ -1698,6 +1730,25 @@ const backToPlan = () => {
 const getPlanDraftKey = (city) => `region-attractions:plan-draft:${city}`
 const getPlanResultKey = (city) => `region-attractions:plan-result:${city}`
 
+const normalizeDraftDateRange = (draftRange) => {
+  const today = formatLocalDate()
+  if (!draftRange || typeof draftRange !== 'object') {
+    return { start: today, end: today }
+  }
+
+  const start = String(draftRange.start || '')
+  const end = String(draftRange.end || '')
+  const maxEnd = shiftLocalDate(start, MAX_PLAN_DAYS - 1)
+  const isValid = parseLocalDate(start)
+    && parseLocalDate(end)
+    && start >= today
+    && end >= start
+    && Boolean(maxEnd)
+    && end <= maxEnd
+
+  return isValid ? { start, end } : { start: today, end: today }
+}
+
 const savePlanDraft = () => {
   storage.set(getPlanDraftKey(selectedCity.value), {
     timeAnswerMode: timeAnswerMode.value,
@@ -1721,9 +1772,7 @@ const restorePlanDraft = () => {
   const draft = storage.get(getPlanDraftKey(selectedCity.value))
   if (!draft) return
   if (draft.timeAnswerMode === 'date' || draft.timeAnswerMode === 'month') timeAnswerMode.value = draft.timeAnswerMode
-  if (draft.dateRange && typeof draft.dateRange === 'object') {
-    dateRange.value = { start: draft.dateRange.start || '', end: draft.dateRange.end || '' }
-  }
+  dateRange.value = normalizeDraftDateRange(draft.dateRange)
   if (draft.monthPlan && typeof draft.monthPlan === 'object') {
     const m = Number(draft.monthPlan.month)
     const d = Number(draft.monthPlan.days)
