@@ -890,10 +890,6 @@ export const NewsAPI = {
     }
   },
 
-  async syncRssArticlesToDb(params = {}) {
-    return request('/api/rss-articles/sync', 'POST', params)
-  },
-
   async getRssArticlesFromDb(params = {}) {
     return request('/api/rss-articles', 'GET', params)
   },

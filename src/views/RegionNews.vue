@@ -164,9 +164,6 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const totalPages = ref(1)
 
-// 避免数据库为空时重复自动同步导致循环
-const autoSyncedOnce = ref(false)
-
 // 当前页展示列表（后端已分页，此处不再二次裁剪）
 const pagedNews = computed(() => newsList.value)
 
@@ -267,31 +264,9 @@ const loadNews = async () => {
     const records = pageRes?.records || []
     const total = pageRes?.total || 0
 
-    // 如果数据库还没有任何数据（首次使用），自动触发一次同步入库
-    if (!autoSyncedOnce.value && currentPage.value === 1 && total === 0) {
-      autoSyncedOnce.value = true
-      try {
-        await NewsAPI.syncRssArticlesToDb({
-          maxPages: 5,
-          pageSize: 20
-        })
-      } catch (e) {
-        console.error('自动同步RSS文章到数据库失败:', e)
-      }
-
-      const retryRes = await NewsAPI.getRssArticlesFromDb(params)
-      const retryRecords = retryRes?.records || []
-      const retryTotal = retryRes?.total || 0
-
-    allNewsList.value = retryRecords
+    allNewsList.value = records
     await syncArticleStats()
-    totalPages.value = Math.max(1, Math.ceil(retryTotal / pageSize.value))
-    return
-  }
-
-  allNewsList.value = records
-  await syncArticleStats()
-  totalPages.value = Math.max(1, Math.ceil(total / pageSize.value))
+    totalPages.value = Math.max(1, Math.ceil(total / pageSize.value))
   } catch (error) {
     console.error('加载新闻失败:', error)
     allNewsList.value = []
@@ -370,26 +345,14 @@ const handleSearch = (event) => {
   }
 }
 
-// 刷新新闻：重置筛选和搜索条件，并触发后端同步入库
+// 刷新新闻：重置筛选并从数据库重新读取
 const refreshNews = async () => {
   selectedCity.value = ''
   selectedKeyword.value = ''
   searchKeyword.value = ''
   currentPage.value = 1
 
-  loading.value = true
-  try {
-    await NewsAPI.syncRssArticlesToDb({
-      maxPages: 5,
-      pageSize: 20
-    })
-  } catch (e) {
-    console.error('同步RSS文章到数据库失败:', e)
-  } finally {
-    loading.value = false
-  }
-
-  loadNews()
+  await loadNews()
 }
 
 // 从新闻对象中获取封面图（优先后端image，其次从fullContent里提取首图）
