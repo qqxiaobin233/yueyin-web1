@@ -17,7 +17,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        // 默认本地；也可用环境变量：set VITE_PROXY_TARGET=http://8.163.49.214:8080
+        // 默认转发到本地后端；可用环境变量 VITE_PROXY_TARGET 覆盖
         target: process.env.VITE_PROXY_TARGET || 'http://localhost:8080',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '/api')
