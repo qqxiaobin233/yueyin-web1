@@ -146,14 +146,19 @@
                   <div v-if="block.advice" class="subblock-text">{{ block.advice }}</div>
 
                   <div v-if="Array.isArray(block.pois) && block.pois.length" class="inspiration-poi-list">
-                    <div v-for="poi in block.pois" :key="poi.id" class="inspiration-poi">
+                    <div
+                      v-for="poi in block.pois"
+                      :key="poi.id"
+                      class="inspiration-poi"
+                      :class="{ 'has-image': Boolean(poi.image) }"
+                    >
                       <img
                         v-if="poi.image"
                         class="inspiration-poi-img"
                         :src="poi.image"
                         :alt="poi.title"
                         loading="lazy"
-                        @error="hideBrokenImage"
+                        @error="onPoiImageError(poi, $event)"
                       />
                       <div class="inspiration-poi-main">
                         <div class="inspiration-poi-title">{{ poi.title }}</div>
@@ -255,6 +260,17 @@
             <!-- Step 1：出行时间（具体日期 vs 月份+天数 二选一） -->
             <div v-if="planStep === 1" class="qa-block">
               <div class="qa-title">{{ t('attractions.step1.title') }}</div>
+              <div
+                v-if="inspirationQuota"
+                class="inspiration-quota"
+                :class="{ exhausted: inspirationQuotaExhausted }"
+              >
+                <span>{{ t('attractions.quotaRemaining', {
+                  remaining: inspirationQuota.inspirationRemaining,
+                  limit: inspirationQuota.inspirationLimit
+                }) }}</span>
+                <span v-if="inspirationQuotaExhausted">{{ t('attractions.quotaExhausted') }}</span>
+              </div>
 
               <div v-if="timeAnswerMode !== 'month'" class="qa-content">
                 <div class="field-row">
@@ -364,17 +380,6 @@
             <!-- Step 4：偏好设置 + 生成 -->
             <div v-else class="qa-block">
               <div class="qa-title">{{ t('attractions.step4.title') }}</div>
-              <div
-                v-if="inspirationQuota"
-                class="inspiration-quota"
-                :class="{ exhausted: inspirationQuotaExhausted }"
-              >
-                <span>{{ t('attractions.quotaRemaining', {
-                  remaining: inspirationQuota.inspirationRemaining,
-                  limit: inspirationQuota.inspirationLimit
-                }) }}</span>
-                <span v-if="inspirationQuotaExhausted">{{ t('attractions.quotaExhausted') }}</span>
-              </div>
               <div class="pref-grid">
                 <div class="pref-item">
                   <div class="pref-label">{{ t('attractions.step4.climate') }}</div>
@@ -1577,6 +1582,11 @@ const onFeatureImageError = (feature, event) => {
   hideBrokenImage(event)
 }
 
+const onPoiImageError = (poi, event) => {
+  if (poi) poi.image = ''
+  hideBrokenImage(event)
+}
+
 const formatPlanTitle = (title) => {
   const text = String(title || '').trim()
   if (!text) return ''
@@ -2537,6 +2547,7 @@ watch(
 
 .qa-block {
   padding: 4px 0 0;
+  font-size: 14px;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -2779,6 +2790,12 @@ watch(
   gap: 12px;
 }
 
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .field-label {
   font-size: 12px;
   color: rgba(2, 60, 72, 0.75);
@@ -2786,6 +2803,7 @@ watch(
 }
 
 .input {
+  display: block;
   width: 100%;
   height: 40px;
   padding: 0 12px;
@@ -2794,6 +2812,7 @@ watch(
   outline: none;
   background: #fff;
   box-sizing: border-box;
+  font-size: 14px;
   transition: box-shadow 0.2s ease;
 }
 
@@ -2830,6 +2849,7 @@ watch(
   padding: 0 12px;
   outline: none;
   text-align: center;
+  font-size: 14px;
 }
 
 .option-grid {
@@ -3226,13 +3246,16 @@ watch(
 }
 
 .inspiration-poi {
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(2, 60, 72, 0.04);
+}
+
+.inspiration-poi.has-image {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
-  padding: 8px;
-  border-radius: 10px;
-  background: rgba(2, 60, 72, 0.04);
 }
 
 .inspiration-poi-img {
@@ -3253,19 +3276,15 @@ watch(
   font-size: 13px;
   font-weight: 900;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .inspiration-poi-desc {
-  display: -webkit-box;
   margin-top: 3px;
-  overflow: hidden;
   color: rgba(2, 60, 72, 0.72);
   font-size: 12px;
   line-height: 1.55;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
 }
 
 .keyword-row {
