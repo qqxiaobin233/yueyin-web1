@@ -115,7 +115,7 @@
                 rows="1"
                 :disabled="quotaExhausted"
                 @input="onTextareaInput"
-                @keydown.enter.exact.prevent="sendTextMessage"
+                @keydown.enter.exact.prevent="handleComposerEnter"
               />
 
               <button
@@ -138,12 +138,16 @@
 
               <button
                 class="composer-send"
+                :class="{ 'is-stop': showStopButton }"
                 type="button"
-                :disabled="!canSend"
-                @click="sendTextMessage"
-                aria-label="发送"
+                :disabled="!canUseComposerAction"
+                @click="handleComposerAction"
+                :aria-label="showStopButton ? t('chat.stopGenerating') : t('chat.send')"
               >
-                <svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg v-if="showStopButton" class="icon stop-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>
+                </svg>
+                <svg v-else class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M7 12h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                   <path d="m13 8 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -242,6 +246,9 @@ const textInputRef = ref(null)
 const imageInputRef = ref(null)
 const aiQuota = ref(null)
 const isSending = ref(false)
+let activeAbortController = null
+let activeReader = null
+let activeStopMode = ''
 
 const isDragOver = ref(false)
 
@@ -288,9 +295,16 @@ const currentCitySuggestions = computed(() => {
 })
 
 const quotaExhausted = computed(() => !!aiQuota.value && Number(aiQuota.value.chatRemaining) <= 0)
-const canSend = computed(() => !isSending.value
-  && !quotaExhausted.value
-  && (!!inputText.value.trim() || !!pendingImageFile.value))
+const hasComposerContent = computed(() => !!inputText.value.trim() || !!pendingImageFile.value)
+const canSend = computed(() => !isSending.value && !quotaExhausted.value && hasComposerContent.value)
+const canOverwriteDuringGeneration = computed(() =>
+  isSending.value && !quotaExhausted.value && hasComposerContent.value
+)
+const showStopButton = computed(() => isSending.value && !canOverwriteDuringGeneration.value)
+const canUseComposerAction = computed(() => {
+  if (isSending.value) return showStopButton.value || canOverwriteDuringGeneration.value
+  return canSend.value
+})
 
 // 新增/修改：头部条收起/展开切换
 const toggleHeader = () => {
@@ -532,9 +546,97 @@ const onInputChange = () => {
   // 处理输入变化
 }
 
+const appendGeneratingDelta = (generatingId, chunk) => {
+  if (!chunk) return
+  const idx = messages.value.findIndex((msg) => msg.id === generatingId)
+  if (idx === -1) return
+  const prevRaw = messages.value[idx].rawContent || ''
+  const nextRaw = prevRaw + chunk
+  messages.value[idx] = {
+    ...messages.value[idx],
+    rawContent: nextRaw,
+    displayContent: nextRaw,
+    hasFirstToken: true,
+    isGenerating: true
+  }
+}
+
+const finalizeStoppedMessage = (generatingId) => {
+  const index = messages.value.findIndex((msg) => msg.id === generatingId)
+  if (index === -1) return
+  const current = messages.value[index]
+  const partial = String(current.rawContent || current.displayContent || current.content || '').trim()
+  const marker = t('chat.stopped')
+  const content = partial ? `${partial}\n\n*${marker}*` : `*${marker}*`
+  messages.value[index] = {
+    ...current,
+    content,
+    rawContent: '',
+    displayContent: '',
+    isGenerating: false,
+    hasFirstToken: true,
+    stopped: true
+  }
+}
+
+const restoreStoppedInput = (originalInput, messageContent, isImageMessage) => {
+  if (originalInput) {
+    inputText.value = originalInput
+  } else if (!isImageMessage) {
+    inputText.value = messageContent
+  }
+  nextTick(() => {
+    if (!textInputRef.value) return
+    textInputRef.value.focus()
+    onTextareaInput()
+  })
+}
+
+const stopGeneration = (mode = 'manual') => {
+  if (!isSending.value) return
+  activeStopMode = mode
+  try {
+    activeReader?.cancel()
+  } catch (e) {}
+  try {
+    activeAbortController?.abort()
+  } catch (e) {}
+}
+
+const isAbortError = (error) => {
+  return error?.name === 'AbortError'
+    || !!activeAbortController?.signal?.aborted
+    || !!activeStopMode
+}
+
+const handleComposerAction = () => {
+  if (!isSending.value) {
+    sendTextMessage()
+    return
+  }
+  if (canOverwriteDuringGeneration.value) {
+    stopGeneration('overwrite')
+  } else {
+    stopGeneration('manual')
+  }
+}
+
+const handleComposerEnter = () => {
+  if (!isSending.value) {
+    sendTextMessage()
+    return
+  }
+  if (canOverwriteDuringGeneration.value) {
+    stopGeneration('overwrite')
+  }
+}
+
 // 发送文字消息
 const sendTextMessage = async () => {
-  if (isSending.value) return
+  if (isSending.value) {
+    if (canOverwriteDuringGeneration.value) stopGeneration('overwrite')
+    return
+  }
   if (quotaExhausted.value) {
     ElMessage.warning(t('chat.quotaExhausted'))
     return
@@ -543,7 +645,8 @@ const sendTextMessage = async () => {
   const hasImage = !!pendingImageFile.value
   if (!hasText && !hasImage) return
 
-  const messageContent = inputText.value.trim() || (hasImage ? '请分析一下这张图片' : '')
+  const originalInputText = inputText.value
+  const messageContent = originalInputText.trim() || (hasImage ? '请分析一下这张图片' : '')
   const isImageMessage = hasImage
   const nowTs = Date.now()
   
@@ -579,6 +682,10 @@ const sendTextMessage = async () => {
   }
   
   messages.value.push(generatingMessage)
+  const abortController = new AbortController()
+  activeAbortController = abortController
+  activeReader = null
+  activeStopMode = ''
   isSending.value = true
   inputText.value = ''
   nextTick(() => {
@@ -588,6 +695,7 @@ const sendTextMessage = async () => {
   })
   scrollToBottom()
 
+  let flushPendingDeltas = () => {}
   try {
     if (isImageMessage) {
       const uploadRes = await UploadAPI.uploadImage(pendingImageFile.value, userId.value)
@@ -604,7 +712,15 @@ const sendTextMessage = async () => {
       imageData: imageUrl || undefined,
       userId: userId.value,
       sessionId: sessionId.value
-    })
+    }, { signal: abortController.signal })
+
+    if (activeStopMode) {
+      finalizeStoppedMessage(generatingId)
+      if (activeStopMode === 'manual') {
+        restoreStoppedInput(originalInputText, messageContent, isImageMessage)
+      }
+      return
+    }
 
     if (!res.body) {
       throw new Error(`HTTP ${res.status}`)
@@ -621,16 +737,24 @@ const sendTextMessage = async () => {
     }
 
     const reader = res.body.getReader()
+    activeReader = reader
     const decoder = new TextDecoder('utf-8')
     const parser = createSseParser()
     const appender = createThrottledAppender(50)
     const scheduleScroll = createThrottledScrollToBottom(80)
+    flushPendingDeltas = () => {
+      appender.flush((chunk) => {
+        appendGeneratingDelta(generatingId, chunk)
+        scrollToBottom()
+      })
+    }
 
     let donePayload = null
     let firstTokenArrived = false
     let streamError = null
     while (true) {
       const { value, done } = await reader.read()
+      if (activeStopMode) break
       if (done) break
       const text = decoder.decode(value, { stream: true })
       const events = parser.feed(text)
@@ -661,17 +785,7 @@ const sendTextMessage = async () => {
             }
           }
           appender.push(evt.data, (chunk) => {
-            const idx = messages.value.findIndex(msg => msg.id === generatingId)
-            if (idx !== -1) {
-              const prevRaw = messages.value[idx].rawContent || ''
-              const nextRaw = prevRaw + (chunk || '')
-              messages.value[idx] = {
-                ...messages.value[idx],
-                rawContent: nextRaw,
-                displayContent: nextRaw,
-                isGenerating: true
-              }
-            }
+            appendGeneratingDelta(generatingId, chunk)
             scheduleScroll()
           })
         } else if (evt.event === 'done') {
@@ -688,21 +802,18 @@ const sendTextMessage = async () => {
       }
     }
 
+    if (activeStopMode) {
+      flushPendingDeltas()
+      finalizeStoppedMessage(generatingId)
+      if (activeStopMode === 'manual') {
+        restoreStoppedInput(originalInputText, messageContent, isImageMessage)
+      }
+      return
+    }
+
     if (streamError) throw streamError
 
-    appender.flush((chunk) => {
-      const idx = messages.value.findIndex(msg => msg.id === generatingId)
-      if (idx !== -1) {
-        const prevRaw = messages.value[idx].rawContent || ''
-        const nextRaw = prevRaw + (chunk || '')
-        messages.value[idx] = {
-          ...messages.value[idx],
-          rawContent: nextRaw,
-          displayContent: nextRaw,
-          isGenerating: true
-        }
-      }
-    })
+    flushPendingDeltas()
 
     const accumulated = messages.value.find(m => m.id === generatingId)?.rawContent || ''
     // done 事件中的完整回复是后端最终落库文本，完成态必须以它为准。
@@ -728,6 +839,14 @@ const sendTextMessage = async () => {
     }
     scrollToBottom()
   } catch (error) {
+    if (activeStopMode || isAbortError(error)) {
+      flushPendingDeltas()
+      finalizeStoppedMessage(generatingId)
+      if (activeStopMode === 'manual') {
+        restoreStoppedInput(originalInputText, messageContent, isImageMessage)
+      }
+      return
+    }
     console.error('发送消息失败', error)
     // 移除生成中的消息
     const index = messages.value.findIndex(msg => msg.id === generatingId)
@@ -736,8 +855,19 @@ const sendTextMessage = async () => {
     }
     ElMessage.error(error?.status === 429 ? error.message : t('chat.sendFailed'))
   } finally {
+    const stopMode = activeStopMode
     isSending.value = false
+    activeAbortController = null
+    activeReader = null
+    activeStopMode = ''
     loadAiQuota()
+    if (
+      stopMode === 'overwrite'
+      && hasComposerContent.value
+      && !quotaExhausted.value
+    ) {
+      nextTick(() => sendTextMessage())
+    }
   }
 }
 
@@ -944,6 +1074,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (activeAbortController) {
+    activeStopMode = 'silent'
+    try { activeReader?.cancel() } catch (e) {}
+    try { activeAbortController.abort() } catch (e) {}
+  }
   clearPendingImage()
   window.removeEventListener('user-profile-updated', refreshChatAvatar)
 })
@@ -1574,6 +1709,11 @@ onBeforeUnmount(() => {
 
 .composer-send:hover:not(:disabled) {
   filter: brightness(0.98);
+}
+
+.composer-send.is-stop {
+  background-color: #f3d1d1;
+  color: #8b1e1e;
 }
 
 .hidden-file-input {
