@@ -20,7 +20,7 @@
           <div class="stat-num">{{ collects.length }}</div>
           <div class="stat-label">{{ t('personal.stats.collects') }}</div>
         </button>
-        <button class="pc-stat" type="button" @click="activeTab = 'bookings'">
+        <button v-if="bookingsEnabled" class="pc-stat" type="button" @click="activeTab = 'bookings'">
           <div class="stat-num">{{ activeBookingsCount }}</div>
           <div class="stat-label">{{ t('personal.stats.bookings') }}</div>
         </button>
@@ -114,7 +114,7 @@
       </template>
 
       <!-- 我的预约 -->
-      <template v-else-if="activeTab === 'bookings'">
+      <template v-else-if="bookingsEnabled && activeTab === 'bookings'">
         <!-- 状态筛选标签（默认只显示进行中的预约） -->
         <div class="bk-filter">
           <button
@@ -220,6 +220,8 @@ const route = useRoute()
 const router = useRouter()
 
 const loading = ref(false)
+// 景点预约功能尚未完善，先关闭入口；完成后改为 true 即可恢复。
+const bookingsEnabled = false
 const activeTab = ref('likes')
 const likes = ref([])
 const collects = ref([])
@@ -234,7 +236,9 @@ const userName = ref('用户')
 const tabs = computed(() => [
   { key: 'likes', label: t('personal.tabs.likes'), icon: '👍' },
   { key: 'collects', label: t('personal.tabs.collects'), icon: '⭐' },
-  { key: 'bookings', label: t('personal.tabs.bookings'), icon: '🎫' }
+  ...(bookingsEnabled
+    ? [{ key: 'bookings', label: t('personal.tabs.bookings'), icon: '🎫' }]
+    : [])
 ])
 
 const currentArticles = computed(() =>
@@ -467,14 +471,18 @@ const onDetailCollect = ({ collected }) => syncDetailInteraction('collect', coll
 const loadData = async () => {
   loading.value = true
   try {
-    const [likeRows, collectRows, bookingRows] = await Promise.all([
+    const [likeRows, collectRows] = await Promise.all([
       PersonalAPI.listInteractions('like'),
-      PersonalAPI.listInteractions('collect'),
-      PersonalAPI.listBookings()
+      PersonalAPI.listInteractions('collect')
     ])
     likes.value = Array.isArray(likeRows) ? likeRows : []
     collects.value = Array.isArray(collectRows) ? collectRows : []
-    bookings.value = Array.isArray(bookingRows) ? bookingRows : []
+    if (bookingsEnabled) {
+      const bookingRows = await PersonalAPI.listBookings()
+      bookings.value = Array.isArray(bookingRows) ? bookingRows : []
+    } else {
+      bookings.value = []
+    }
   } catch (e) {
     console.error('加载个人中心数据失败:', e)
   } finally {
@@ -593,7 +601,8 @@ const saveProfile = async () => {
 watch(
   () => route.query.tab,
   (tab) => {
-    if (typeof tab === 'string' && ['likes', 'collects', 'bookings'].includes(tab)) {
+    const allowedTabs = bookingsEnabled ? ['likes', 'collects', 'bookings'] : ['likes', 'collects']
+    if (typeof tab === 'string' && allowedTabs.includes(tab)) {
       activeTab.value = tab
     }
   },

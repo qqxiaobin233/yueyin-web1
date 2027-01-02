@@ -793,7 +793,7 @@ export default {
   },
   personal: {
     title: '个人中心',
-    subtitle: '统一管理你的点赞、收藏与景点预约',
+    subtitle: '统一管理你的点赞与文章收藏',
     hello: '你好，{name}',
     guest: '旅行者',
     tabs: {

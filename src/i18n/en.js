@@ -792,7 +792,7 @@ export default {
   },
   personal: {
     title: 'Personal Center',
-    subtitle: 'Manage your likes, favorites and attraction bookings',
+    subtitle: 'Manage your likes and saved articles',
     hello: 'Hi, {name}',
     guest: 'Traveler',
     tabs: {
